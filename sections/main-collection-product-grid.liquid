@@ -75,9 +75,9 @@
 
           <p class="custom-treatment-card__price">
             {% if product.price_varies %}
-              {% assign formatted_lowest_price = product.price_min | money %}{{ 'products.product.from_lowest_price_html' | t: lowest_price: formatted_lowest_price }}
+              {% assign formatted_lowest_price = product.price_min | money_with_currency %}{{ 'products.product.from_lowest_price_html' | t: lowest_price: formatted_lowest_price }}
             {% else %}
-              {{ product.price | money }}
+              {{ product.price | money_with_currency }}
             {% endif %}
           </p>
 

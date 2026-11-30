@@ -87,7 +87,7 @@
         <!-- DYNAMIC PRICE -->
         <div class="product-price" id="ProductPriceContainer">
           {% assign current_variant = target_product.selected_or_first_available_variant %}
-          {% if current_variant.price > 0 %}{% if section.settings.show_currency %}{{ current_variant.price | money_with_currency }}{% else %}{{ current_variant.price | money }}{% endif %}{% else %}{{ 'products.price_unavailable' | t }}{% endif %}
+          {% if current_variant.price > 0 %}{{ current_variant.price | money_with_currency }}{% else %}{{ 'products.price_unavailable' | t }}{% endif %}
         </div>
 
         {% if use_product_overrides and section.settings.purchase_note != blank %}<div class="product-purchase-note">{{ section.settings.purchase_note }}</div>{% endif %}
@@ -288,7 +288,7 @@
         "id": {{ variant.id }},
         "title": {{ variant.title | json }},
         "sku": {{ variant.sku | default: '' | json | replace: '<', quote_json_lt }},
-        "price": {% if variant.price > 0 %}{% if section.settings.show_currency %}{{ variant.price | money_with_currency | json }}{% else %}{{ variant.price | money | json }}{% endif %}{% else %}{{ 'products.price_unavailable' | t | json }}{% endif %},
+        "price": {% if variant.price > 0 %}{{ variant.price | money_with_currency | strip_html | json }}{% else %}{{ 'products.price_unavailable' | t | json }}{% endif %},
         "purchasable": {% if variant.price > 0 and purchase_restricted == false and variant.requires_selling_plan != true %}true{% else %}false{% endif %},
         "available": {{ variant.available | json }},
         "quantity_rule": {"min": {{ variant.quantity_rule.min | default: 1 | json }}, "increment": {{ variant.quantity_rule.increment | default: 1 | json }}, "max": {{ variant.quantity_rule.max | json }}},
@@ -475,7 +475,6 @@
       "id": "featured_product",
       "label": "Link Specific Product"
     },
-    {"type":"checkbox","id":"show_currency","label":"Show price currency","default":false},
     {"type":"richtext","id":"purchase_note","label":"Purchase or option note"},
     {
       "type": "text",

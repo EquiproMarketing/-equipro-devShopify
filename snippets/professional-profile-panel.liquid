@@ -105,7 +105,7 @@
           {%- elsif category != blank -%}<span class="spa-pack-card__tag">{{ category | escape }}</span>{%- endif -%}
           <h3 class="spa-pack-card__title">{{ selected_product.title | escape }}</h3>
           {%- if selected_product.price_min > 0 -%}
-            <p class="spa-pack-card__price">{% if selected_product.price_varies %}{{ i18n_price_from_label | escape }} {% endif %}{{ selected_product.price_min | money }}</p>
+            <p class="spa-pack-card__price">{% if selected_product.price_varies %}{{ i18n_price_from_label | escape }} {% endif %}{{ selected_product.price_min | money_with_currency }}</p>
           {%- endif -%}
         </div>
       </a>

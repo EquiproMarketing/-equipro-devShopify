@@ -47,7 +47,7 @@
       <h1 class="configurator-title">{{ product.title }}</h1>
       
       <div class="configurator-price-row">
-        <span class="configurator-price" id="ConfiguratorDisplayPrice">{{ product.price | money }}</span>
+        <span class="configurator-price" id="ConfiguratorDisplayPrice">{{ product.price | money_with_currency }}</span>
         {% if section.settings.finance_text != blank %}
           <span class="configurator-finance-text">{{ section.settings.finance_text }}</span>
         {% endif %}

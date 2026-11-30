@@ -32,7 +32,7 @@
                 {% endunless %}
 
                 <div style="font-size: 1.05rem; font-weight: 700; color: #ab273b; margin-top: 8px;">
-                  {{ item.final_line_price | money }}
+                  {{ item.final_line_price | money_with_currency }}
                 </div>
               </div>
 
@@ -54,7 +54,7 @@
         <!-- SUBTOTAL Y CHECKOUT -->
         <div style="margin-top: 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px;">
           <div style="font-size: 1.25rem; font-weight: 700; color: #1d1d1f;">
-            {{ 'cart.subtotal' | t }}: <span id="cart-subtotal" style="color: #ab273b;">{{ cart.total_price | money }}</span>
+            {{ 'cart.subtotal' | t }}: <span id="cart-subtotal" style="color: #ab273b;">{{ cart.total_price | money_with_currency }}</span>
           </div>
           <p style="font-size: 0.85rem; color: #6e6e73; margin: 0;">{{ 'cart.tax_shipping' | t }}</p>
           

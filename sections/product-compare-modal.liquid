@@ -36,7 +36,7 @@
                       <img src="{{ prod.featured_media | image_url: width: 200 }}" alt="{{ prod.title | escape }}" class="compare-product-img" loading="lazy">
                     {%- endif -%}
                     <h3 class="compare-product-title">{{ prod.title }}</h3>
-                    <p class="compare-product-price">{{ prod.price | money }}</p>
+                    <p class="compare-product-price">{{ prod.price | money_with_currency }}</p>
                     <a href="{{ prod.url }}" class="compare-view-btn">{{ 'compare_legacy.view_details' | t }}</a>
                   </th>
                 {%- endfor -%}

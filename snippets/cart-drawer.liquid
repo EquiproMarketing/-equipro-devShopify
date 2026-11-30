@@ -44,7 +44,7 @@
               {% endunless %}
 
               <div class="cart-drawer-item__price">
-                {{ item.final_line_price | money }}
+                {{ item.final_line_price | money_with_currency }}
               </div>
 
               <div class="cart-drawer-item__actions">
@@ -78,7 +78,7 @@
     <div class="cart-drawer__footer" id="CartDrawerFooter">
       <div class="cart-drawer__subtotal-row">
         <span>{{ 'cart.subtotal' | t }}</span>
-        <span class="cart-drawer__subtotal-price" id="CartDrawerSubtotal">{{ cart.total_price | money }}</span>
+        <span class="cart-drawer__subtotal-price" id="CartDrawerSubtotal">{{ cart.total_price | money_with_currency }}</span>
       </div>
 
       <p class="cart-drawer__tax-note">{{ 'cart.tax_shipping' | t }}</p>

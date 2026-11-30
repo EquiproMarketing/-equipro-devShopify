@@ -66,8 +66,30 @@
                   
                   <h3 class="apple-card__title">{{ block.settings.title }}</h3>
                   
-                  {% if block.settings.price != blank %}
-                    <p class="apple-card__price">{{ block.settings.price }}</p>
+                  {%- liquid
+                    assign product_link = block.settings.link | split: '?' | first | split: '#' | first
+                    assign product_handle = product_link | split: '/products/' | last
+                    assign product_path = '/products/' | append: product_handle
+                    assign localized_path = routes.root_url | append: product_path | replace: '//products/', '/products/'
+                    assign shopify_link = 'shopify:/' | append: product_path
+                    assign linked_product = nil
+                    if product_handle != blank
+                      unless product_handle contains '/'
+                        if product_link == product_path or product_link == localized_path or product_link == shopify_link
+                          assign linked_product = all_products[product_handle]
+                        endif
+                      endunless
+                    endif
+                  -%}
+                  {% if linked_product != blank and linked_product.price_min > 0 %}
+                    {%- assign formatted_price = linked_product.price_min | money_with_currency -%}
+                    <p class="apple-card__price">
+                      {%- if linked_product.price_varies -%}
+                        {{ 'products.product.from_lowest_price_html' | t: lowest_price: formatted_price }}
+                      {%- else -%}
+                        {{ formatted_price }}
+                      {%- endif -%}
+                    </p>
                   {% endif %}
                 </div>
               </a>

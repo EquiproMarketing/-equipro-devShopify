@@ -13,9 +13,9 @@
   {%- if countries.size > 1 -%}
     <details class="header-localization__disclosure">
       <summary class="header-localization__trigger" tabindex="0">
-        <span class="header-localization__label">{{ 'general.choose_country' | t }}:</span>
+        <span class="header-localization__label">{{ 'general.choose_country' | t }}: {{ localization.country.name | escape }}</span>
         <span class="header-localization__flag" data-country="{{ localization.country.iso_code | escape }}" aria-hidden="true"></span>
-        {{ localization.country.name | escape }}
+        {{ localization.country.currency.iso_code | escape }}
       </summary>
       {%- form 'localization', id: country_form_id, class: 'header-localization__panel' -%}
         {%- for country in countries -%}
@@ -30,7 +30,8 @@
   {%- elsif localization.country != blank -%}
     <span class="header-localization__trigger">
       <span class="header-localization__flag" data-country="{{ localization.country.iso_code | escape }}" aria-hidden="true"></span>
-      {{ localization.country.name | escape }}
+      <span class="header-localization__label">{{ localization.country.name | escape }}</span>
+      {{ localization.country.currency.iso_code | escape }}
     </span>
   {%- endif -%}
 
