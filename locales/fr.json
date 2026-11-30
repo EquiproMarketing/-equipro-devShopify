@@ -220,6 +220,7 @@
   },
   "general": {
     "language": "Langue",
+    "choose_country": "Choisir le pays",
     "choose_language": "Choisir la langue",
     "category_navigation": "Navigation par catégorie",
     "toggle_navigation": "Afficher ou masquer le menu de navigation",

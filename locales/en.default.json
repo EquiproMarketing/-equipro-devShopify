@@ -220,6 +220,7 @@
   },
   "general": {
     "language": "Language",
+    "choose_country": "Choose country",
     "choose_language": "Choose language",
     "category_navigation": "Category navigation",
     "toggle_navigation": "Toggle navigation menu",

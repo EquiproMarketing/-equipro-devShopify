@@ -1,0 +1,57 @@
+{%- liquid
+  assign countries = localization.available_countries | where: 'iso_code', 'CA'
+  assign us_countries = localization.available_countries | where: 'iso_code', 'US'
+  assign countries = countries | concat: us_countries
+  assign languages = localization.available_languages | where: 'iso_code', 'en'
+  assign french = localization.available_languages | where: 'iso_code', 'fr'
+  assign languages = languages | concat: french
+  assign country_form_id = 'HeaderCountry-' | append: placement | append: '-' | append: section.id
+  assign language_form_id = 'HeaderLanguage-' | append: placement | append: '-' | append: section.id
+-%}
+
+<div class="header-localization header-localization--{{ placement }}">
+  {%- if countries.size > 1 -%}
+    <details class="header-localization__disclosure">
+      <summary class="header-localization__trigger" tabindex="0">
+        <span class="header-localization__label">{{ 'general.choose_country' | t }}:</span>
+        <span class="header-localization__flag" data-country="{{ localization.country.iso_code | escape }}" aria-hidden="true"></span>
+        {{ localization.country.name | escape }}
+      </summary>
+      {%- form 'localization', id: country_form_id, class: 'header-localization__panel' -%}
+        {%- for country in countries -%}
+          <button type="submit" name="country_code" value="{{ country.iso_code | escape }}"{% if country.iso_code == localization.country.iso_code %} aria-current="true"{% endif %}>
+            <span class="header-localization__flag" data-country="{{ country.iso_code | escape }}" aria-hidden="true"></span>
+            <span>{{ country.name | escape }}</span>
+            <span>{{ country.currency.iso_code | escape }}</span>
+          </button>
+        {%- endfor -%}
+      {%- endform -%}
+    </details>
+  {%- elsif localization.country != blank -%}
+    <span class="header-localization__trigger">
+      <span class="header-localization__flag" data-country="{{ localization.country.iso_code | escape }}" aria-hidden="true"></span>
+      {{ localization.country.name | escape }}
+    </span>
+  {%- endif -%}
+
+  {%- if languages.size > 1 -%}
+    <details class="header-localization__disclosure">
+      <summary class="header-localization__trigger" tabindex="0">
+        <span class="header-localization__label">{{ 'general.choose_language' | t }}:</span>
+        {{ localization.language.iso_code | upcase | escape }}
+      </summary>
+      {%- form 'localization', id: language_form_id, class: 'header-localization__panel' -%}
+        {%- for language in languages -%}
+          <button type="submit" name="language_code" value="{{ language.iso_code | escape }}" lang="{{ language.iso_code | escape }}"{% if language.iso_code == localization.language.iso_code %} aria-current="true"{% endif %}>
+            {{ language.endonym_name | capitalize | escape }}
+          </button>
+        {%- endfor -%}
+      {%- endform -%}
+    </details>
+  {%- elsif localization.language != blank -%}
+    <span class="header-localization__trigger">
+      <span class="header-localization__label">{{ 'general.language' | t }}:</span>
+      {{ localization.language.iso_code | upcase | escape }}
+    </span>
+  {%- endif -%}
+</div>
