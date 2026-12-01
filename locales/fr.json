@@ -8,6 +8,15 @@
  * ------------------------------------------------------------
  */
 {
+  "accessories": {
+    "heading": "Accessoires",
+    "view_all": "Voir tous les accessoires",
+    "sku": "UGS",
+    "specifications": "Caractéristiques techniques",
+    "material": "Matériau",
+    "mounting_type": "Type de fixation",
+    "compatibility": "Équipement compatible"
+  },
   "404": {
     "description": "La page que vous cherchez n’existe pas ou a été déplacée.",
     "not_found": "Page introuvable.",

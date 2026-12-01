@@ -1,0 +1,85 @@
+{%- assign source = section.settings.accessory_collection -%}
+{%- assign eligible_count = 0 -%}
+{%- capture cards -%}
+  {%- for accessory in source.products limit: 50 -%}
+    {%- unless accessory.tags contains 'accessory-commercially-approved' -%}{%- continue -%}{%- endunless -%}
+    {%- if accessory.published_at == blank or accessory.tags contains 'pending-commercial-validation' or accessory.price_min <= 0 -%}
+      {%- continue -%}
+    {%- endif -%}
+    {%- assign eligible_count = eligible_count | plus: 1 -%}
+    <li class="accessory-rail__card">
+      <a href="{{ accessory.url }}" class="accessory-rail__link">
+        <div class="accessory-rail__media">
+          {%- if accessory.featured_image -%}
+            {{ accessory.featured_image | image_url: width: 720 | image_tag: widths: '240, 360, 540, 720', sizes: '(min-width: 990px) 25vw, 75vw', loading: 'lazy', alt: '' }}
+          {%- else -%}
+            {{ 'product-1' | placeholder_svg_tag: 'accessory-rail__placeholder' }}
+          {%- endif -%}
+        </div>
+        <h3>{{ accessory.title | escape }}</h3>
+        {%- assign price = accessory.price_min | money_with_currency -%}
+        <p>{% if accessory.price_varies %}{{ 'products.product.from_lowest_price_html' | t: lowest_price: price }}{% else %}{{ price }}{% endif %}</p>
+        <span class="accessory-rail__action">{{ 'products.view_product' | t }}</span>
+      </a>
+    </li>
+  {%- endfor -%}
+{%- endcapture -%}
+
+{%- if eligible_count > 0 -%}
+  <section class="accessory-rail page-width" aria-labelledby="AccessoryRail-{{ section.id }}">
+    <div class="accessory-rail__heading">
+      <h2 id="AccessoryRail-{{ section.id }}">{{ 'accessories.heading' | t }}</h2>
+      {%- if eligible_count == source.products_count -%}
+        <a href="{{ source.url }}">{{ 'accessories.view_all' | t }}</a>
+      {%- endif -%}
+    </div>
+    <ul class="accessory-rail__track" tabindex="0" aria-labelledby="AccessoryRail-{{ section.id }}">
+      {{ cards }}
+    </ul>
+  </section>
+{%- endif -%}
+
+{% stylesheet %}
+  .accessory-rail { margin-block: clamp(2rem, 5vw, 4rem); }
+  .accessory-rail__heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .accessory-rail__heading a, .accessory-rail__action { color: #ab273b; text-decoration: underline; }
+  .accessory-rail__track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(75%, 19rem);
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: .25rem .25rem 1rem;
+    list-style: none;
+  }
+  .accessory-rail__card {
+    border: 1px solid #e7e1e2;
+    border-radius: 12px;
+    scroll-snap-align: start;
+    background: #fff;
+  }
+  .accessory-rail__link { display: block; padding: 1rem; color: inherit; text-decoration: none; }
+  .accessory-rail__link h3 { margin: .75rem 0 .4rem; }
+  .accessory-rail__link p { margin: 0 0 .6rem; }
+  .accessory-rail__media { aspect-ratio: 4 / 3; background: #f6f3f3; border-radius: 8px; overflow: hidden; }
+  .accessory-rail__media img, .accessory-rail__placeholder { width: 100%; height: 100%; object-fit: contain; }
+  .accessory-rail__track:focus-visible, .accessory-rail__link:focus-visible {
+    outline: 2px solid #ab273b;
+    outline-offset: 2px;
+  }
+  @media (min-width: 990px) {
+    .accessory-rail__track { grid-auto-columns: calc((100% - 3rem) / 4); }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Accessory collection rail",
+  "enabled_on": { "templates": ["collection"] },
+  "settings": [
+    { "type": "collection", "id": "accessory_collection", "label": "Accessories collection" }
+  ],
+  "presets": [{ "name": "Accessory collection rail" }]
+}
+{% endschema %}

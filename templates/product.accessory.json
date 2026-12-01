@@ -1,0 +1,21 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-product",
+      "settings": {
+        "show_variant_selectors": true,
+        "show_color_option": true,
+        "show_size_option": true,
+        "btn_label": "",
+        "show_compare_btn": false
+      }
+    },
+    "accessory_details": {
+      "type": "accessory-details",
+      "settings": {
+        "equipment_collections": ["electric", "hydraulic-mechanical", "portable"]
+      }
+    }
+  },
+  "order": ["main", "accessory_details"]
+}

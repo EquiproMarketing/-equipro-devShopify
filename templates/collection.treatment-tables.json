@@ -99,6 +99,10 @@
         "hide_on_mobile": true
       }
     },
+    "accessory_rail": {
+      "type": "accessory-rail",
+      "settings": { "accessory_collection": "treatment-table-accessories" }
+    },
     "positive_impact": {
       "type": "positive-impact",
       "settings": {
@@ -263,6 +267,7 @@
     "collection_banner_qtVMrG",
     "subcategories_grid_6Uez8Y",
     "category_subnav_U3RXMG",
+    "accessory_rail",
     "positive_impact",
     "why_category",
     "video",

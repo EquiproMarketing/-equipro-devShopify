@@ -4,6 +4,7 @@
 
 <div class="product-page page-width{% if section.settings.reference_layout %} product-page--reference{% endif %}" id="ProductMain-{{ section.id }}">
   {% assign target_product = product | default: section.settings.featured_product %}
+  {% assign current_variant = target_product.selected_or_first_available_variant %}
   {% assign use_product_overrides = true %}
   {% if product != blank and section.settings.featured_product != blank and section.settings.featured_product.id != product.id %}
     {% assign use_product_overrides = false %}
@@ -11,6 +12,16 @@
 
   {% liquid
     assign purchase_restricted = false
+    assign accessory_page = false
+    if template.suffix == 'accessory'
+      assign accessory_page = true
+      unless target_product.tags contains 'accessory-commercially-approved'
+        assign purchase_restricted = true
+      endunless
+      if target_product.tags contains 'pending-commercial-validation'
+        assign purchase_restricted = true
+      endif
+    endif
     assign template_name = target_product.template_suffix | downcase
     if template_name contains 'quote' or target_product.requires_selling_plan
       assign purchase_restricted = true
@@ -86,9 +97,13 @@
       <div class="product-buy-box product-mobile-order-buybox">
         <!-- DYNAMIC PRICE -->
         <div class="product-price" id="ProductPriceContainer">
-          {% assign current_variant = target_product.selected_or_first_available_variant %}
           {% if current_variant.price > 0 %}{{ current_variant.price | money_with_currency }}{% else %}{{ 'products.price_unavailable' | t }}{% endif %}
         </div>
+
+        {% if accessory_page %}
+          <p class="product-purchase-note" data-accessory-sku{% if current_variant.sku == blank %} hidden{% endif %}>{{ 'accessories.sku' | t }}: <span>{{ current_variant.sku | escape }}</span></p>
+          <button type="button" class="button-quote" data-open-quote-modal>{{ 'quote.open' | t }}</button>
+        {% endif %}
 
         {% if use_product_overrides and section.settings.purchase_note != blank %}<div class="product-purchase-note">{{ section.settings.purchase_note }}</div>{% endif %}
         {% unless portable_product %}
@@ -349,6 +364,12 @@
     const matchedVariant = productVariants.find(variant => {
       return selectedValues.every((val, index) => variant.options[index] === val);
     });
+
+    const sku = document.querySelector('#ProductMain-{{ section.id }} [data-accessory-sku]');
+    if (sku) {
+      sku.hidden = !matchedVariant?.sku;
+      sku.querySelector('span').textContent = matchedVariant?.sku || '';
+    }
 
     if (!matchedVariant) {
       const variantIdInput = document.getElementById('ProductVariantIdInput');

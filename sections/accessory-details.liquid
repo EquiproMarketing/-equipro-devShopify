@@ -1,0 +1,63 @@
+{%- if product.tags contains 'accessory-commercially-approved' -%}
+  {%- unless product.tags contains 'pending-commercial-validation' -%}
+    {%- assign material = product.metafields.shopify.material -%}
+    {%- assign mounting = product.metafields.shopify['mounting-type'] -%}
+    {%- capture compatibility -%}
+      {%- assign seen_equipment = '|' -%}
+      {%- for source in section.settings.equipment_collections -%}
+        {%- for equipment in source.products limit: 50 -%}
+          {%- if equipment.id == product.id -%}{%- continue -%}{%- endif -%}
+          {%- assign equipment_token = equipment.id | prepend: '|' | append: '|' -%}
+          {%- if seen_equipment contains equipment_token -%}{%- continue -%}{%- endif -%}
+          {%- assign seen_equipment = seen_equipment | append: equipment.id | append: '|' -%}
+          {%- for rule in equipment.metafields.custom.compatible_accessories.value -%}
+            {%- if rule.system.type != 'equipro_accessory_rule' or rule.enabled.value != true or rule.accessory.value.id != product.id -%}
+              {%- continue -%}
+            {%- endif -%}
+            {%- if rule.allowed_variants != blank -%}{%- continue -%}{%- endif -%}
+            <li><a href="{{ equipment.url }}">{{ equipment.title | escape }}</a></li>
+            {%- break -%}
+          {%- endfor -%}
+        {%- endfor -%}
+      {%- endfor -%}
+    {%- endcapture -%}
+    {%- if material.value != blank or mounting.value != blank or compatibility != blank -%}
+      <div class="page-width accessory-details">
+        {%- if material.value != blank or mounting.value != blank -%}
+          <h2>{{ 'accessories.specifications' | t }}</h2>
+          <dl>
+            {%- if material.value != blank -%}
+              <dt>{{ 'accessories.material' | t }}</dt>
+              <dd>{{ material | metafield_tag: field: 'label' }}</dd>
+            {%- endif -%}
+            {%- if mounting.value != blank -%}
+              <dt>{{ 'accessories.mounting_type' | t }}</dt>
+              <dd>{{ mounting | metafield_tag: field: 'label' }}</dd>
+            {%- endif -%}
+          </dl>
+        {%- endif -%}
+        {%- if compatibility != blank -%}
+          <h2>{{ 'accessories.compatibility' | t }}</h2>
+          <ul>{{ compatibility }}</ul>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+  {%- endunless -%}
+{%- endif -%}
+
+{% stylesheet %}
+  .accessory-details { margin-block: 2rem 3rem; }
+  .accessory-details dt { font-weight: 700; }
+  .accessory-details a { color: #ab273b; }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Accessory details",
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    { "type": "collection_list", "id": "equipment_collections", "label": "Equipment collections for compatibility", "limit": 4 }
+  ],
+  "presets": [{ "name": "Accessory details" }]
+}
+{% endschema %}
