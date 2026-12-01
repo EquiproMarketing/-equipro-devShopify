@@ -9,6 +9,17 @@
  */
 {
   "accessories": {
+    "configurator": {
+      "heading": "Configure accessories",
+      "options": "Other options",
+      "none": "No additional option",
+      "estimate_note": "Estimate only. Add to cart adds the equipment alone.",
+      "subtotal": "Accessory subtotal",
+      "total": "Estimated total with accessories",
+      "headrests": "Headrests",
+      "armrests": "Armrests",
+      "paper_holders": "Paper holders"
+    },
     "heading": "Accessories",
     "view_all": "View all accessories",
     "sku": "SKU",

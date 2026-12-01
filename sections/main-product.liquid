@@ -190,6 +190,10 @@
         {% endform %}
         </equipro-product-form>
         {% endunless %}
+        {% assign accessory_configuration_cart_ready = false %}
+        {% if accessory_configuration_cart_ready and product != blank and accessory_page == false and purchase_restricted == false %}
+          {% render 'accessory-configurator', equipment: target_product %}
+        {% endif %}
       </div>
 
     </div>

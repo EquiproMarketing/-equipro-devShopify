@@ -9,6 +9,17 @@
  */
 {
   "accessories": {
+    "configurator": {
+      "heading": "Configurer les accessoires",
+      "options": "Autres options",
+      "none": "Aucun accessoire supplémentaire",
+      "estimate_note": "Estimation seulement. Le bouton d’ajout au panier ajoute uniquement l’équipement.",
+      "subtotal": "Sous-total des accessoires",
+      "total": "Total estimé avec les accessoires",
+      "headrests": "Appuie-têtes",
+      "armrests": "Accoudoirs",
+      "paper_holders": "Porte-rouleaux"
+    },
     "heading": "Accessoires",
     "view_all": "Voir tous les accessoires",
     "sku": "UGS",

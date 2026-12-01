@@ -1,0 +1,271 @@
+{% doc %}
+  Presents eligible accessory options and estimates on an equipment product page.
+  @param {product} equipment - Product whose variant and quantity the buy box controls.
+{% enddoc %}
+{%- assign rules = equipment.metafields.custom.compatible_accessories.value -%}
+{%- assign country = localization.country.iso_code -%}
+{%- capture eligible_rules -%}
+  {%- if rules != blank and rules.count <= 50 and equipment.variants_count <= 50 -%}
+    {%- for rule in rules -%}
+      {%- if rule.system.type != 'equipro_accessory_rule' or rule.enabled.value != true -%}{%- continue -%}{%- endif -%}
+      {%- assign accessory = rule.accessory.value -%}
+      {%- if accessory == blank or accessory.published_at == blank or accessory.available != true or accessory.requires_selling_plan or accessory.variants_count > 50 -%}{%- continue -%}{%- endif -%}
+      {%- unless accessory.tags contains 'accessory-commercially-approved' -%}{%- continue -%}{%- endunless -%}
+      {%- if accessory.tags contains 'pending-commercial-validation' -%}{%- continue -%}{%- endif -%}
+      {%- assign group = rule.selection_group.value | strip -%}
+      {%- assign mode = rule.selection_mode.value -%}
+      {%- assign installation = rule.installation_type.value -%}
+      {%- assign quantity = rule.quantity_per_unit.value -%}
+      {%- if group == blank or quantity == blank or quantity < 1 -%}{%- continue -%}{%- endif -%}
+      {%- unless mode == 'single' or mode == 'multiple' -%}{%- continue -%}{%- endunless -%}
+      {%- unless installation == 'factory' or installation == 'separate' or installation == 'either' -%}{%- continue -%}{%- endunless -%}
+      {%- if group == 'headrest' and mode != 'single' -%}{%- continue -%}{%- endif -%}
+      {%- capture variants -%}
+        {%- for variant in accessory.variants -%}
+          {%- assign markets = variant.metafields.custom.configuration_markets.value -%}
+          {%- unless markets contains country -%}{%- continue -%}{%- endunless -%}
+          {%- if variant.metafields.custom.configuration_approved.value != true or variant.available != true or variant.price <= 0 or variant.sku == blank or variant.requires_selling_plan -%}{%- continue -%}{%- endif -%}
+          {%- assign upholstery = variant.metafields.custom.upholstery_code.value -%}
+          {%- if rule.match_upholstery.value == true and upholstery == blank -%}{%- continue -%}{%- endif -%}
+          <template data-accessory-variant="{{ variant.id }}" data-price="{{ variant.price }}" data-sku="{{ variant.sku | escape }}" data-upholstery="{{ upholstery | escape }}">
+            {%- if variant.metafields.custom.configuration_photo_approved.value == true and variant.image != blank -%}
+              {{- variant.image | image_url: width: 160 | image_tag: loading: 'lazy', widths: '80, 160', alt: '' -}}
+            {%- else -%}
+              {{- 'product-1' | placeholder_svg_tag -}}
+            {%- endif -%}
+          </template>
+        {%- endfor -%}
+      {%- endcapture -%}
+      {%- if variants == blank -%}{%- continue -%}{%- endif -%}
+      <template data-rule="{{ rule.system.id }}"
+        data-accessory="{{ accessory.id }}" data-title="{{ accessory.title | escape }}"
+        data-group="{{ group | escape }}" data-mode="{{ mode }}" data-quantity="{{ quantity }}"
+        data-match-upholstery="{{ rule.match_upholstery.value }}"
+        {% if rule.allowed_variants != blank %}data-allowed-variants="{% for allowed in rule.allowed_variants.value %}{{ allowed.id }} {% endfor %}"{% endif %}>
+        {{- variants -}}
+      </template>
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
+{%- if eligible_rules != blank -%}
+  <equipro-accessory-configurator class="accessory-configurator" hidden
+    data-locale="{{ localization.language.iso_code | escape }}" data-country="{{ country | escape }}"
+    data-currency="{{ cart.currency.iso_code | escape }}"
+    data-none="{{ 'accessories.configurator.none' | t | escape }}"
+    data-sku-label="{{ 'accessories.sku' | t | escape }}"
+    data-group-label="{{ 'accessories.configurator.options' | t | escape }}">
+    <h2>{{ 'accessories.configurator.heading' | t }}</h2>
+    <p>{{ 'accessories.configurator.estimate_note' | t }}</p>
+    <div data-configurator-options></div>
+    <div class="accessory-configurator__totals" role="status" aria-atomic="true">
+      <div><span>{{ 'accessories.configurator.subtotal' | t }}</span><strong data-accessory-subtotal></strong></div>
+      <div><span>{{ 'accessories.configurator.total' | t }}</span><strong data-configured-total></strong></div>
+    </div>
+    <template data-equipment-variants>
+      {%- for variant in equipment.variants -%}
+        {%- if variant.available and variant.price > 0 and variant.requires_selling_plan != true -%}
+          <span data-equipment-variant="{{ variant.id }}" data-price="{{ variant.price }}"
+            data-upholstery="{{ variant.metafields.custom.upholstery_code.value | escape }}"></span>
+        {%- endif -%}
+      {%- endfor -%}
+    </template>
+    <template data-group-name="headrest">{{ 'accessories.configurator.headrests' | t | escape }}</template>
+    <template data-group-name="armrests">{{ 'accessories.configurator.armrests' | t | escape }}</template>
+    <template data-group-name="paper-holder">{{ 'accessories.configurator.paper_holders' | t | escape }}</template>
+    {{- eligible_rules -}}
+  </equipro-accessory-configurator>
+{%- endif -%}
+
+{% stylesheet %}
+  .accessory-configurator {
+    display: block;
+    border: 1px solid #ded8d9;
+    border-radius: 10px;
+    padding: clamp(12px, 3vw, 20px);
+    min-width: 0;
+    color: inherit;
+  }
+  .accessory-configurator[hidden] { display: none; }
+  .accessory-configurator h2 { margin: 0 0 6px; font-size: 1.25em; }
+  .accessory-configurator p { margin: 0 0 16px; }
+  .accessory-configurator fieldset { min-width: 0; border: 0; padding: 0; margin: 0 0 14px; }
+  .accessory-configurator legend { font-weight: 600; padding: 0 0 5px; }
+  .accessory-configurator label {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: center;
+    min-height: 44px;
+    gap: 10px;
+    padding: 5px 0;
+    cursor: pointer;
+  }
+  .accessory-configurator label:has(.accessory-configurator__image) {
+    grid-template-columns: 1rem 48px minmax(0, 1fr);
+  }
+  .accessory-configurator input { margin: 0; accent-color: #ab273b; }
+  .accessory-configurator input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .accessory-configurator__image {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #f5f3f3;
+  }
+  .accessory-configurator__image :is(img, svg) { width: 100%; height: 100%; object-fit: contain; }
+  .accessory-configurator__description { min-width: 0; overflow-wrap: anywhere; }
+  .accessory-configurator__description small { display: block; }
+  .accessory-configurator__totals { border-top: 1px solid #ded8d9; padding-top: 8px; }
+  .accessory-configurator__totals > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 10px;
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('equipro-accessory-configurator')) {
+    customElements.define('equipro-accessory-configurator', class extends HTMLElement {
+      connectedCallback() {
+        if (this.listeners) return;
+        const box = this.closest('.product-buy-box');
+        const form = box?.querySelector('form[action*="/cart/add"]');
+        if (!form || !this.dataset.currency) return;
+
+        this.options = this.querySelector('[data-configurator-options]');
+        this.subtotal = this.querySelector('[data-accessory-subtotal]');
+        this.total = this.querySelector('[data-configured-total]');
+        this.variantInput = form.querySelector('[name="id"]');
+        this.quantityInput = form.querySelector('[name="quantity"]');
+        this.equipment = new Map(Array.from(
+          this.querySelector('[data-equipment-variants]').content.children,
+          ({ dataset }) => [dataset.equipmentVariant, dataset]
+        ));
+        this.groupLabels = new Map(Array.from(this.querySelectorAll('[data-group-name]'), item =>
+          [item.dataset.groupName, item.content.textContent.trim()]
+        ));
+        this.rules = Array.from(this.querySelectorAll('[data-rule]'), item => ({
+          ...item.dataset,
+          allowed: item.hasAttribute('data-allowed-variants')
+            ? new Set(item.dataset.allowedVariants.trim().split(/\s+/).filter(Boolean))
+            : null,
+          variants: Array.from(item.content.querySelectorAll('[data-accessory-variant]'))
+        }));
+        const locale = new Intl.Locale(this.dataset.locale, { region: this.dataset.country });
+        this.money = new Intl.NumberFormat(locale, { style: 'currency', currency: this.dataset.currency, currencyDisplay: 'narrowSymbol' });
+        this.listeners = new AbortController();
+        const events = { signal: this.listeners.signal };
+        box.addEventListener('change', event => {
+          if (event.target.matches('.product-variant-selector')) this.renderOptions();
+          if (this.contains(event.target)) this.updateTotals();
+        }, events);
+        form.addEventListener('input', event => {
+          if (event.target === this.quantityInput) this.updateTotals();
+        }, events);
+        form.addEventListener('click', event => {
+          if (event.target.closest('.product-quantity button')) this.updateTotals();
+        }, events);
+        this.renderOptions();
+      }
+
+      disconnectedCallback() {
+        this.listeners?.abort();
+        this.listeners = null;
+      }
+
+      renderOptions() {
+        const id = this.variantInput?.value;
+        const equipment = this.equipment.get(id);
+        const previous = new Set(Array.from(this.options.querySelectorAll('input:checked'), input => input.value));
+        const eligible = [];
+        const accessoryCounts = new Map();
+        const modes = new Map();
+        this.options.replaceChildren();
+        if (equipment) {
+          for (const rule of this.rules) {
+            if (rule.allowed && !rule.allowed.has(id)) continue;
+            const variants = rule.matchUpholstery === 'true'
+              ? rule.variants.filter(item => equipment.upholstery && item.dataset.upholstery === equipment.upholstery)
+              : rule.variants;
+            if (variants.length !== 1) continue;
+            eligible.push([rule, variants[0]]);
+            accessoryCounts.set(rule.accessory, (accessoryCounts.get(rule.accessory) || 0) + 1);
+            const groupModes = modes.get(rule.group) || new Set();
+            groupModes.add(rule.mode);
+            modes.set(rule.group, groupModes);
+          }
+        }
+        const groups = new Map();
+        for (const [rule, variant] of eligible) {
+          if (accessoryCounts.get(rule.accessory) !== 1 || modes.get(rule.group).size !== 1) continue;
+          if (!groups.has(rule.group)) groups.set(rule.group, []);
+          groups.get(rule.group).push([rule, variant]);
+        }
+        let groupNumber = 0;
+        for (const [group, choices] of groups) {
+          const fieldset = document.createElement('fieldset');
+          const legend = document.createElement('legend');
+          const radio = choices[0][0].mode === 'single';
+          const name = `${this.closest('.product-page').id}-accessory-${groupNumber++}`;
+          legend.textContent = this.groupLabels.get(group) || this.dataset.groupLabel;
+          fieldset.append(legend);
+          let hasSelection = false;
+          for (const [rule, variant] of choices) {
+            const { accessoryVariant, price, sku } = variant.dataset;
+            const value = `${rule.rule}:${accessoryVariant}`;
+            const selected = previous.has(value);
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            const image = document.createElement('span');
+            const description = document.createElement('span');
+            const detail = document.createElement('small');
+            input.type = radio ? 'radio' : 'checkbox';
+            if (radio) input.name = name;
+            input.value = value;
+            input.dataset.amount = String(Number(price) * Number(rule.quantity));
+            input.checked = selected;
+            hasSelection ||= selected;
+            image.className = 'accessory-configurator__image';
+            image.setAttribute('aria-hidden', 'true');
+            image.append(variant.content.cloneNode(true));
+            description.className = 'accessory-configurator__description';
+            description.textContent = rule.title;
+            const amount = this.formatPrice(Number(price));
+            detail.textContent = `${this.dataset.skuLabel} ${sku} · ${rule.quantity === '1' ? amount : `${rule.quantity} × ${amount}`}`;
+            description.append(detail);
+            label.append(input, image, description);
+            fieldset.append(label);
+          }
+          if (radio) {
+            const label = document.createElement('label');
+            const none = document.createElement('input');
+            none.type = 'radio';
+            none.name = name;
+            none.value = '';
+            none.checked = !hasSelection;
+            label.append(none, this.dataset.none);
+            legend.after(label);
+          }
+          this.options.append(fieldset);
+        }
+        this.hidden = groups.size === 0;
+        if (!this.hidden) this.updateTotals();
+      }
+
+      formatPrice(cents) {
+        return `${this.money.format(cents / 100)} ${this.dataset.currency}`;
+      }
+
+      updateTotals() {
+        if (this.hidden) return;
+        const equipment = this.equipment.get(this.variantInput.value);
+        const quantity = Math.max(1, Math.floor(Number(this.quantityInput?.value)) || 1);
+        const selected = this.options.querySelectorAll('input:checked[data-amount]');
+        const accessorySubtotal = Array.from(selected).reduce((sum, input) => sum + Number(input.dataset.amount), 0);
+        this.subtotal.textContent = this.formatPrice(accessorySubtotal * quantity);
+        this.total.textContent = this.formatPrice((Number(equipment.price) + accessorySubtotal) * quantity);
+      }
+    });
+  }
+{% endjavascript %}
