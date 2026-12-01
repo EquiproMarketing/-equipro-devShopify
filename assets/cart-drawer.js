@@ -176,7 +176,7 @@ class CartDrawer {
       return data;
     }
 
-    async run(work, recovery = false, confirmsRecovery) {
+    async run(work, recovery = false, confirmsRemoval) {
       if (this.pending || (this.unsynced && !recovery)) return false;
       this.pending = true;
       this.refreshVersion += 1;
@@ -198,13 +198,21 @@ class CartDrawer {
       this.feedback('');
       const controls = [...document.querySelectorAll('.js-add-to-cart-btn, .js-qty-btn, .js-remove-item, .js-qty-input, .js-qty-change, .js-remove-cart-item, #CartFeedbackRetry, button[name="checkout"]')].filter(control => !control.disabled);
       controls.forEach(control => { control.disabled = true; });
-      try { await work(); this.feedback(''); return true; }
+      try {
+        const cart = await work();
+        if (confirmsRemoval && !confirmsRemoval(cart)) {
+          this.feedback(this.errorMessage());
+          return false;
+        }
+        this.feedback('');
+        return true;
+      }
       catch (error) {
         this.unsynced = true;
         if (!recovery) {
           let recoveredCart;
           try { recoveredCart = await this.refreshDrawer(); } catch {}
-          if (recoveredCart && !this.unsynced && confirmsRecovery?.(recoveredCart)) {
+          if (recoveredCart && !this.unsynced && confirmsRemoval?.(recoveredCart)) {
             this.feedback('');
             return true;
           }
@@ -239,14 +247,31 @@ class CartDrawer {
 
     updateQuantity(key, quantity) {
       if (!Number.isSafeInteger(quantity) || quantity < 0) { this.feedback(this.errorMessage()); return Promise.resolve(false); }
-      let removedLastLine = false;
+      let acknowledgedRemaining;
+      const confirmsRemoval = cart => acknowledgedRemaining &&
+        cart.items.length === acknowledgedRemaining.size &&
+        cart.items.every(item => acknowledgedRemaining.get(item.key) === item.quantity);
       return this.run(async () => {
+        const expected = quantity === 0 ? this.renderedCartLines() : null;
+        if (expected && !expected.delete(key)) throw new Error(this.errorMessage());
         const cart = await this.request(window.Shopify.routes.root + 'cart/change.js', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: key, quantity })
         });
-        removedLastLine = quantity === 0 && cart.item_count === 0 && Array.isArray(cart.items) && cart.items.length === 0;
-        await this.refreshDrawer(cart);
-      }, false, cart => removedLastLine && cart.item_count === 0);
+        if (!expected) return this.refreshDrawer(cart);
+        // A removal response can include zero-quantity entries. Verify against fresh cart data.
+        acknowledgedRemaining = expected;
+        return this.refreshDrawer();
+      }, false, quantity === 0 ? confirmsRemoval : undefined);
+    }
+
+    renderedCartLines() {
+      const item_count = Number(document.getElementById('CartDrawerCount')?.textContent.trim().match(/^\((\d+)\)$/)?.[1]);
+      const items = [...this.drawer.querySelectorAll('#CartDrawerBody .cart-drawer-item')].map(row => ({
+        key: row.dataset.key,
+        // The current input value may already reflect the user's edit to zero.
+        quantity: Number(row.querySelector('.js-qty-input')?.defaultValue)
+      }));
+      return this.cartState({ item_count, items }).lines;
     }
 
     cartState(cart) {
@@ -295,7 +320,7 @@ class CartDrawer {
       const page = document.getElementById('main-cart-container');
       const pageSection = page?.dataset.cartSectionId;
       if (page && !pageSection) throw new Error(this.errorMessage('refreshError'));
-      // change.js returns the whole cart. Add callers and Retry need a fresh cart.js read.
+      // Only quantity increases and non-removing decreases reuse change.js as the cart snapshot.
       const cart = confirmedCart ?? await this.request(window.Shopify.routes.root + 'cart.js', { cache: 'no-store' });
       if (version !== this.refreshVersion) throw new Error(this.errorMessage('refreshError'));
       const state = this.cartState(cart);
@@ -331,6 +356,12 @@ class CartDrawer {
         remove: currentPageFocus.classList.contains('js-remove-cart-item')
       } : restoreSaved ? savedFocus : null;
       if (page) newPage = this.validatePageSection(sections[pageSection], pageSection, state);
+      if (!confirmedCart && state.count) {
+        const subtotal = newFooter.querySelector('#CartDrawerSubtotal').textContent.trim();
+        if (!subtotal || (newPage && newPage.querySelector('#cart-subtotal').textContent.trim() !== subtotal)) {
+          throw new Error(this.errorMessage('refreshError'));
+        }
+      }
       const focused = this.drawer.contains(document.activeElement) ? document.activeElement : null;
       body.innerHTML = newBody.innerHTML;
       count.textContent = newCount.textContent;
