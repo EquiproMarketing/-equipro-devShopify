@@ -176,7 +176,7 @@ class CartDrawer {
       return data;
     }
 
-    async run(work, recovery = false) {
+    async run(work, recovery = false, confirmsRecovery) {
       if (this.pending || (this.unsynced && !recovery)) return false;
       this.pending = true;
       this.refreshVersion += 1;
@@ -201,7 +201,14 @@ class CartDrawer {
       try { await work(); this.feedback(''); return true; }
       catch (error) {
         this.unsynced = true;
-        if (!recovery) { try { await this.refreshDrawer(); } catch {} }
+        if (!recovery) {
+          let recoveredCart;
+          try { recoveredCart = await this.refreshDrawer(); } catch {}
+          if (recoveredCart && !this.unsynced && confirmsRecovery?.(recoveredCart)) {
+            this.feedback('');
+            return true;
+          }
+        }
         this.feedback(this.unsynced ? this.errorMessage('refreshError') : error.message || this.errorMessage());
         return false;
       } finally {
@@ -232,12 +239,14 @@ class CartDrawer {
 
     updateQuantity(key, quantity) {
       if (!Number.isSafeInteger(quantity) || quantity < 0) { this.feedback(this.errorMessage()); return Promise.resolve(false); }
+      let removedLastLine = false;
       return this.run(async () => {
         const cart = await this.request(window.Shopify.routes.root + 'cart/change.js', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: key, quantity })
         });
+        removedLastLine = quantity === 0 && cart.item_count === 0 && Array.isArray(cart.items) && cart.items.length === 0;
         await this.refreshDrawer(cart);
-      });
+      }, false, cart => removedLastLine && cart.item_count === 0);
     }
 
     cartState(cart) {
@@ -352,6 +361,7 @@ class CartDrawer {
       this.unsynced = false;
       this.syncPageCheckout();
       if (typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('cart:reconciled'));
+      return cart;
     }
 
   }
