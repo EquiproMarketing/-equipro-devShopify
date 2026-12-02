@@ -110,7 +110,7 @@ class CartDrawer {
           const { key, action } = pageControl.dataset;
           if (!key) return;
           if (pageControl.classList.contains('js-remove-cart-item')) {
-            this.updateQuantity(key, 0);
+            this.updateQuantity(key, 0, pageControl.closest('[data-line-item-key]'));
           } else {
             const input = pageControl.parentElement.querySelector('input[type="number"]');
             const quantity = input?.value.trim() ? Number(input.value) : NaN;
@@ -118,7 +118,7 @@ class CartDrawer {
               this.feedback(this.errorMessage());
               return;
             }
-            this.updateQuantity(key, quantity + (action === 'plus' ? 1 : -1));
+            this.updateQuantity(key, quantity + (action === 'plus' ? 1 : -1), pageControl.closest('[data-line-item-key]'), quantity);
           }
           return;
         }
@@ -127,22 +127,19 @@ class CartDrawer {
           const key = e.target.getAttribute('data-key');
           const action = e.target.getAttribute('data-action');
           const input = e.target.parentElement.querySelector('.js-qty-input');
-          let currentQty = parseInt(input.value) || 0;
-
-          if (action === 'plus') currentQty += 1;
-          if (action === 'minus') currentQty -= 1;
-
-          this.updateQuantity(key, currentQty);
+          const current = input.value.trim() ? Number(input.value) : NaN;
+          if (!['plus', 'minus'].includes(action)) return;
+          this.updateQuantity(key, current + (action === 'plus' ? 1 : -1), input.closest('.cart-drawer-item'), current);
         }
 
         // Eliminar producto
         if (e.target.classList.contains('js-remove-item')) {
           const key = e.target.getAttribute('data-key');
-          this.updateQuantity(key, 0);
+          this.updateQuantity(key, 0, e.target.closest('.cart-drawer-item'));
         }
       });
       document.addEventListener('change', e => {
-        if (e.target.matches('.js-qty-input')) this.updateQuantity(e.target.dataset.key, e.target.value === '' ? NaN : Number(e.target.value));
+        if (e.target.matches('.js-qty-input')) this.updateQuantity(e.target.dataset.key, e.target.value === '' ? NaN : Number(e.target.value), e.target.closest('.cart-drawer-item'));
       });
       document.addEventListener('submit', e => {
         const url = new URL(e.target.action, window.location.href);
@@ -176,7 +173,7 @@ class CartDrawer {
       return data;
     }
 
-    async run(work, recovery = false, confirmsRemoval) {
+    async run(work, recovery = false, confirmsChange, currency) {
       if (this.pending || (this.unsynced && !recovery)) return false;
       this.pending = true;
       this.refreshVersion += 1;
@@ -200,7 +197,8 @@ class CartDrawer {
       controls.forEach(control => { control.disabled = true; });
       try {
         const cart = await work();
-        if (confirmsRemoval && !confirmsRemoval(cart)) {
+        if (cart === false) return false; // Caller reconciled and requested a fresh user action.
+        if (confirmsChange && !confirmsChange(cart)) {
           this.feedback(this.errorMessage());
           return false;
         }
@@ -209,10 +207,11 @@ class CartDrawer {
       }
       catch (error) {
         this.unsynced = true;
+        if (currency) this.unverifiedCurrency = currency;
         if (!recovery) {
           let recoveredCart;
-          try { recoveredCart = await this.refreshDrawer(); } catch {}
-          if (recoveredCart && !this.unsynced && confirmsRemoval?.(recoveredCart)) {
+          try { recoveredCart = await this.refreshDrawer({ currency }); } catch {}
+          if (recoveredCart && !this.unsynced && confirmsChange?.(recoveredCart)) {
             this.feedback('');
             return true;
           }
@@ -245,33 +244,69 @@ class CartDrawer {
       }
     }
 
-    updateQuantity(key, quantity) {
+    updateQuantity(key, quantity, origin, observedQuantity) {
       if (!Number.isSafeInteger(quantity) || quantity < 0) { this.feedback(this.errorMessage()); return Promise.resolve(false); }
-      let acknowledgedRemaining;
-      const confirmsRemoval = cart => acknowledgedRemaining &&
-        cart.items.length === acknowledgedRemaining.size &&
-        cart.items.every(item => acknowledgedRemaining.get(item.key) === item.quantity);
+      const { country, routes, currency: marketCurrency } = window.Shopify;
+      const root = routes.root;
+      const currency = marketCurrency?.active;
+      const sameMarket = () => window.Shopify.routes.root === root && window.Shopify.country === country &&
+        window.Shopify.currency?.active === currency;
+      let acknowledged;
+      const confirmsChange = cart => acknowledged && sameMarket() && cart.currency === currency &&
+        cart.items.length === acknowledged.size && cart.items.every(item => acknowledged.get(item.key) === item.quantity);
+
       return this.run(async () => {
-        const expected = quantity === 0 ? this.renderedCartLines() : null;
-        if (expected && !expected.delete(key)) throw new Error(this.errorMessage());
-        const cart = await this.request(window.Shopify.routes.root + 'cart/change.js', {
+        const pageRow = origin?.hasAttribute('data-line-item-key');
+        const rows = pageRow ? document.querySelectorAll('#main-cart-container [data-line-item-key]') :
+          this.drawer.querySelectorAll('#CartDrawerBody .cart-drawer-item');
+        const targets = [...rows].filter(row => (pageRow ? row.dataset.lineItemKey : row.dataset.key) === key);
+        const row = targets[0];
+        const originalQuantity = Number(row?.querySelector('input[type="number"]')?.defaultValue);
+        const validIntent = targets.length === 1 && (!origin || origin === row) &&
+          Number.isSafeInteger(originalQuantity) && originalQuantity > 0 &&
+          (observedQuantity === undefined || observedQuantity === originalQuantity);
+
+        const subtotals = [document.getElementById('CartDrawerSubtotal')];
+        if (document.getElementById('main-cart-container')) subtotals.push(document.getElementById('cart-subtotal'));
+        const displayedTotals = subtotals.map(element => element?.textContent.trim() || '');
+        const version = this.refreshVersion;
+        const before = await this.request(root + 'cart.js', { cache: 'no-store' });
+        const state = this.cartState(before);
+        if (version !== this.refreshVersion || !sameMarket() || !country || !currency || before.currency !== currency ||
+            !Number.isSafeInteger(before.total_price) || before.total_price < 0) throw new Error(this.errorMessage());
+        const canApply = validIntent && row.isConnected && state.lines.get(key) === originalQuantity &&
+          displayedTotals.every(text => this.subtotalMatches(text, before));
+        if (!canApply || !this.renderedLinesMatch(state)) {
+          // Replace inconsistent HTML from the same validated read; do not repeat the cart GET.
+          await this.#renderCart(before, version, currency);
+          if (!canApply || !sameMarket()) {
+            this.feedback(document.documentElement.lang.toLowerCase().startsWith('fr')
+              ? 'Le panier a changé. Vérifiez-le et refaites votre modification.'
+              : 'Your cart changed. Review it and make your change again.');
+            return false;
+          }
+        }
+
+        // change.js can acknowledge the operation with zero-quantity historical rows.
+        // Only the subsequent strict read and rendered sections may confirm the outcome.
+        await this.request(root + 'cart/change.js', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: key, quantity })
         });
-        if (!expected) return this.refreshDrawer(cart);
-        // A removal response can include zero-quantity entries. Verify against fresh cart data.
-        acknowledgedRemaining = expected;
-        return this.refreshDrawer();
-      }, false, quantity === 0 ? confirmsRemoval : undefined);
+        if (quantity === 0) state.lines.delete(key); else state.lines.set(key, quantity);
+        acknowledged = state.lines;
+        return this.refreshDrawer({ currency });
+      }, false, confirmsChange, currency);
     }
 
-    renderedCartLines() {
-      const item_count = Number(document.getElementById('CartDrawerCount')?.textContent.trim().match(/^\((\d+)\)$/)?.[1]);
-      const items = [...this.drawer.querySelectorAll('#CartDrawerBody .cart-drawer-item')].map(row => ({
-        key: row.dataset.key,
-        // The current input value may already reflect the user's edit to zero.
-        quantity: Number(row.querySelector('.js-qty-input')?.defaultValue)
-      }));
-      return this.cartState({ item_count, items }).lines;
+    renderedLinesMatch(state) {
+      const count = document.getElementById('CartDrawerCount')?.textContent.trim();
+      if (count !== '(' + state.count + ')') return false;
+      try {
+        this.validateLines(this.drawer.querySelectorAll('#CartDrawerBody .cart-drawer-item'), state, 'key', '.js-qty-input', 'defaultValue');
+        const page = document.getElementById('main-cart-container');
+        if (page) this.validateLines(page.querySelectorAll('[data-line-item-key]'), state, 'lineItemKey', 'input[type="number"]', 'defaultValue');
+        return true;
+      } catch { return false; }
     }
 
     cartState(cart) {
@@ -289,12 +324,12 @@ class CartDrawer {
       return { lines, count };
     }
 
-    validateLines(rows, state, keyField, inputSelector) {
+    validateLines(rows, state, keyField, inputSelector, valueField = 'value') {
       const remaining = new Map(state.lines);
       const failed = () => new Error(this.errorMessage('refreshError'));
       for (const row of rows) {
         const key = row.dataset[keyField];
-        const quantity = Number(row.querySelector(inputSelector)?.value);
+        const quantity = Number(row.querySelector(inputSelector)?.[valueField]);
         if (!remaining.has(key) || remaining.get(key) !== quantity) throw failed();
         remaining.delete(key);
       }
@@ -314,20 +349,37 @@ class CartDrawer {
       return page;
     }
 
-    async refreshDrawer(confirmedCart) {
+    subtotalMatches(text, cart) {
+      // Both supported markets use two decimal places. Shopify renders the currency code
+      // with the shop's money format; whitespace and symbol placement vary by language.
+      const compact = text.replace(/\s/g, '');
+      const match = /^(?:\$)?([0-9.,]+)(?:\$)?([A-Z]{3})$/.exec(compact);
+      if (!match || match[2] !== cart.currency) return false;
+      return ['en-CA', 'fr-CA'].some(locale => [true, false].some(useGrouping =>
+        (cart.total_price / 100).toLocaleString(locale, {
+          minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping
+        }).replace(/\s/g, '') === match[1]));
+    }
+
+    async refreshDrawer({ currency = this.unverifiedCurrency } = {}) {
       const version = ++this.refreshVersion;
+      const cart = await this.request(window.Shopify.routes.root + 'cart.js', { cache: 'no-store' });
+      return this.#renderCart(cart, version, currency);
+    }
+
+    async #renderCart(cart, version, currency) {
       const url = new URL(window.location.href);
       const page = document.getElementById('main-cart-container');
       const pageSection = page?.dataset.cartSectionId;
       if (page && !pageSection) throw new Error(this.errorMessage('refreshError'));
-      // Only quantity increases and non-removing decreases reuse change.js as the cart snapshot.
-      const cart = confirmedCart ?? await this.request(window.Shopify.routes.root + 'cart.js', { cache: 'no-store' });
       if (version !== this.refreshVersion) throw new Error(this.errorMessage('refreshError'));
       const state = this.cartState(cart);
+      if (currency && (cart.currency !== currency || window.Shopify.currency?.active !== currency ||
+          !Number.isSafeInteger(cart.total_price) || cart.total_price < 0)) throw new Error(this.errorMessage('refreshError'));
       url.searchParams.set('sections', pageSection ? 'cart-drawer,' + pageSection : 'cart-drawer');
       // Request section rendering, rather than the cart/product JSON representation.
       const sections = await this.request(url.toString(), { cache: 'no-store', headers: { Accept: 'text/html' } });
-      if (version !== this.refreshVersion) throw new Error(this.errorMessage('refreshError'));
+      if (version !== this.refreshVersion || (currency && window.Shopify.currency?.active !== currency)) throw new Error(this.errorMessage('refreshError'));
       if (typeof sections['cart-drawer'] !== 'string') throw new Error(this.errorMessage('refreshError'));
       const html = new DOMParser().parseFromString(sections['cart-drawer'], 'text/html');
       const newBody = html.getElementById('CartDrawerBody');
@@ -356,9 +408,9 @@ class CartDrawer {
         remove: currentPageFocus.classList.contains('js-remove-cart-item')
       } : restoreSaved ? savedFocus : null;
       if (page) newPage = this.validatePageSection(sections[pageSection], pageSection, state);
-      if (!confirmedCart && state.count) {
+      if (state.count) {
         const subtotal = newFooter.querySelector('#CartDrawerSubtotal').textContent.trim();
-        if (!subtotal || (newPage && newPage.querySelector('#cart-subtotal').textContent.trim() !== subtotal)) {
+        if (!subtotal || (currency && !this.subtotalMatches(subtotal, cart)) || (newPage && newPage.querySelector('#cart-subtotal').textContent.trim() !== subtotal)) {
           throw new Error(this.errorMessage('refreshError'));
         }
       }
@@ -390,6 +442,7 @@ class CartDrawer {
         }
       }
       this.unsynced = false;
+      this.unverifiedCurrency = null;
       this.syncPageCheckout();
       if (typeof CustomEvent === 'function') {
         const groupedLines = cart.items.flatMap(item => {
@@ -402,7 +455,7 @@ class CartDrawer {
           }];
         });
         document.dispatchEvent(new CustomEvent('cart:reconciled', {
-          detail: { authoritative: !confirmedCart, currency: cart.currency, groupedLines }
+          detail: { authoritative: true, currency: cart.currency, groupedLines }
         }));
       }
       return cart;
