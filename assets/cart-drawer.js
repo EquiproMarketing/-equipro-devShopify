@@ -176,7 +176,7 @@ class CartDrawer {
       return data;
     }
 
-    async run(work, recovery = false, confirmsQuantity) {
+    async run(work, recovery = false, confirmsRemoval) {
       if (this.pending || (this.unsynced && !recovery)) return false;
       this.pending = true;
       this.refreshVersion += 1;
@@ -200,7 +200,7 @@ class CartDrawer {
       controls.forEach(control => { control.disabled = true; });
       try {
         const cart = await work();
-        if (confirmsQuantity && !confirmsQuantity(cart)) {
+        if (confirmsRemoval && !confirmsRemoval(cart)) {
           this.feedback(this.errorMessage());
           return false;
         }
@@ -212,7 +212,7 @@ class CartDrawer {
         if (!recovery) {
           let recoveredCart;
           try { recoveredCart = await this.refreshDrawer(); } catch {}
-          if (recoveredCart && !this.unsynced && confirmsQuantity?.(recoveredCart)) {
+          if (recoveredCart && !this.unsynced && confirmsRemoval?.(recoveredCart)) {
             this.feedback('');
             return true;
           }
@@ -247,22 +247,21 @@ class CartDrawer {
 
     updateQuantity(key, quantity) {
       if (!Number.isSafeInteger(quantity) || quantity < 0) { this.feedback(this.errorMessage()); return Promise.resolve(false); }
-      let acknowledgedLines;
-      const confirmsQuantity = cart => acknowledgedLines &&
-        cart.items.length === acknowledgedLines.size &&
-        cart.items.every(item => acknowledgedLines.get(item.key) === item.quantity);
+      let acknowledgedRemaining;
+      const confirmsRemoval = cart => acknowledgedRemaining &&
+        cart.items.length === acknowledgedRemaining.size &&
+        cart.items.every(item => acknowledgedRemaining.get(item.key) === item.quantity);
       return this.run(async () => {
-        const expected = this.renderedCartLines();
-        if (!expected.has(key)) throw new Error(this.errorMessage());
-        if (quantity === 0) expected.delete(key);
-        else expected.set(key, quantity);
-        await this.request(window.Shopify.routes.root + 'cart/change.js', {
+        const expected = quantity === 0 ? this.renderedCartLines() : null;
+        if (expected && !expected.delete(key)) throw new Error(this.errorMessage());
+        const cart = await this.request(window.Shopify.routes.root + 'cart/change.js', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: key, quantity })
         });
-        // Shopify can include zero-quantity rows in acknowledged change responses.
-        acknowledgedLines = expected;
+        if (!expected) return this.refreshDrawer(cart);
+        // A removal response can include zero-quantity entries. Verify against fresh cart data.
+        acknowledgedRemaining = expected;
         return this.refreshDrawer();
-      }, false, confirmsQuantity);
+      }, false, quantity === 0 ? confirmsRemoval : undefined);
     }
 
     renderedCartLines() {
@@ -321,6 +320,7 @@ class CartDrawer {
       const page = document.getElementById('main-cart-container');
       const pageSection = page?.dataset.cartSectionId;
       if (page && !pageSection) throw new Error(this.errorMessage('refreshError'));
+      // Only quantity increases and non-removing decreases reuse change.js as the cart snapshot.
       const cart = confirmedCart ?? await this.request(window.Shopify.routes.root + 'cart.js', { cache: 'no-store' });
       if (version !== this.refreshVersion) throw new Error(this.errorMessage('refreshError'));
       const state = this.cartState(cart);
