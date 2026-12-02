@@ -391,7 +391,20 @@ class CartDrawer {
       }
       this.unsynced = false;
       this.syncPageCheckout();
-      if (typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('cart:reconciled'));
+      if (typeof CustomEvent === 'function') {
+        const groupedLines = cart.items.flatMap(item => {
+          const props = item.properties;
+          if (!props?._equipro_configuration_id) return [];
+          return [{
+            key: item.key, variantId: item.variant_id, sku: item.sku, quantity: item.quantity,
+            configurationId: props._equipro_configuration_id, version: props._equipro_configuration_version,
+            role: props._equipro_configuration_role, ruleId: props._equipro_rule_id, perUnit: props._equipro_units_per_equipment
+          }];
+        });
+        document.dispatchEvent(new CustomEvent('cart:reconciled', {
+          detail: { authoritative: !confirmedCart, currency: cart.currency, groupedLines }
+        }));
+      }
       return cart;
     }
 

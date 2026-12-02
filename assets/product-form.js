@@ -17,10 +17,15 @@
           this.globalRetryRestore = this.rememberFocus(true);
         }
       };
-      this.onReconciled = () => {
-        this.operation.reconciled = true;
-        this.operation.awaitingRecovery = false;
-        if (this.operation.kind === 'accepted') this.operation.kind = 'confirmed';
+      this.onReconciled = event => {
+        if (this.operation.group) {
+          if (!event.detail?.authoritative || !Array.isArray(event.detail.groupedLines)) return;
+          this.reconcileGroup(event.detail);
+        } else {
+          this.operation.reconciled = true;
+          this.operation.awaitingRecovery = false;
+          if (this.operation.kind === 'accepted') this.operation.kind = 'confirmed';
+        }
         // The shared controller releases its pending lock after dispatching this event.
         clearTimeout(this.syncTimer);
         this.syncTimer = setTimeout(() => { if (this.bound) this.sync(); }, 0);
@@ -120,7 +125,7 @@
       this.actions.hidden = !message && !error;
       this.retry.hidden = !cart?.unsynced && !['accepted','uncertain'].includes(op.kind);
       this.retry.disabled = Boolean(this.inFlight || cart?.pending || !cart);
-      this.acknowledge.hidden = op.kind !== 'uncertain' || !op.reconciled || Boolean(cart?.unsynced) || !cart;
+      this.acknowledge.hidden = op.kind !== 'uncertain' || !op.reconciled || op.groupPresent || Boolean(cart?.unsynced) || !cart;
       this.acknowledge.disabled = Boolean(this.inFlight || cart?.pending);
       this.classList.toggle('has-feedback', Boolean(message || error));
     }
@@ -152,7 +157,74 @@
           (rule.max !== null && quantity > rule.max) || (quantity - rule.min) % rule.increment !== 0 ||
           [...this.form.querySelectorAll('.product-variant-selector')].some(select => variant.options[Number(select.dataset.optionIndex)] !== select.value) ||
           !this.form.checkValidity()) throw new Error(this.dataset.invalid);
-      return {data, variant, label: variant.title === 'Default Title' ? this.dataset.productLabel : this.dataset.productLabel + ' — ' + variant.title};
+      return {data, variant, quantity, label: variant.title === 'Default Title' ? this.dataset.productLabel : this.dataset.productLabel + ' — ' + variant.title};
+    }
+
+    configuration(snapshot, configurator) {
+      // Grouped items have no native selling plan or other unmodeled line properties.
+      if (Array.from(snapshot.data).some(([key, value]) => value && (key === 'selling_plan' || key.startsWith('properties[')))) throw Error();
+      return configurator.selection(this.form, String(snapshot.variant.id), snapshot.quantity);
+    }
+
+    async submitGroup(cart, configurator, selection) {
+      const op = this.operation;
+      let id;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('sections', selection.sectionId);
+        url.searchParams.set('variant', selection.parent.id);
+        const sections = await cart.request(url.toString(), {cache:'no-store', headers:{Accept:'text/html'}});
+        configurator.validateFresh(sections[selection.sectionId], selection);
+        if (!this.bound || !configurator.isConnected ||
+            JSON.stringify(this.configuration(this.payload({}), configurator)) !== JSON.stringify(selection)) throw Error();
+        id = window.crypto.randomUUID();
+      } catch {
+        Object.assign(op, {kind:'rejected', error:this.dataset.invalid});
+        return;
+      }
+
+      const expected = [selection.parent, ...selection.accessories].map(item => ({
+        ...item, role: item.ruleId ? 'accessory' : 'equipment'
+      }));
+      const items = expected.map(({id: variantId, quantity, role, ruleId, perUnit}) => ({
+        id: variantId, quantity, properties: {
+          _equipro_configuration_id: id,
+          _equipro_configuration_version: '1',
+          _equipro_configuration_role: role,
+          ...(ruleId && { _equipro_rule_id: ruleId, _equipro_units_per_equipment: String(perUnit) })
+        }
+      }));
+      op.group = {id, expected, currency:selection.currency};
+      try {
+        await cart.request(window.Shopify.routes.root + 'cart/add.js', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({items})
+        });
+      } catch (error) {
+        op.group.rejected = Number.isInteger(error.status) && error.status >= 400 && error.status < 500 && error.status !== 408;
+        op.error = error.message;
+      }
+      // The mutation response, including any 422, cannot prove which lines Shopify saved.
+      await cart.refreshDrawer();
+    }
+
+    reconcileGroup({currency, groupedLines}) {
+      const op = this.operation, group = op.group;
+      const lines = groupedLines.filter(line => line.configurationId === group.id);
+      op.reconciled = true;
+      op.awaitingRecovery = false;
+      op.groupPresent = lines.length > 0;
+      // Each expected variant is unique within this configuration.
+      if (currency === group.currency && lines.length === group.expected.length &&
+          group.expected.every(item => lines.some(line => String(line.variantId) === String(item.id) &&
+            line.sku === item.sku && line.quantity === item.quantity && line.role === item.role && line.version === '1' &&
+            line.ruleId === item.ruleId && (line.perUnit ?? '') === (item.perUnit ? String(item.perUnit) : '')))) {
+        Object.assign(op, {kind:'confirmed', group:null, groupPresent:false, error:''});
+      } else if (group.rejected && !lines.length) {
+        Object.assign(op, {kind:'rejected', group:null});
+      } else {
+        op.kind = 'uncertain';
+        op.error ||= this.dataset.requestError;
+      }
     }
 
     async submit(event) {
@@ -161,19 +233,26 @@
       if (this.inFlight || ['accepted','uncertain'].includes(op.kind) || cart?.pending || cart?.unsynced || ((!cart || typeof FormData !== 'function') && op.attempted)) {
         event.preventDefault(); this.sync(); return;
       }
-      // Native fallback is allowed only before an AJAX attempt, never after one.
-      if (!cart || typeof FormData !== 'function') return;
+      const configurator = this.closest('.product-buy-box')?.querySelector('equipro-accessory-configurator');
+      const configured = configurator?.querySelector('[data-configurator-options] input:checked:not([value=""])');
+      // A configured form must never fall back to an equipment-only submit.
+      if ((!cart || typeof FormData !== 'function') && !configured) return;
       event.preventDefault();
-      let snapshot;
-      try { snapshot = this.payload(event); }
-      catch (error) { op.kind = 'rejected'; op.error = error.message; this.sync(); return; }
+      let snapshot, selection;
+      try {
+        if (!cart || typeof FormData !== 'function') throw Error();
+        snapshot = this.payload(event);
+        if (configured) selection = this.configuration(snapshot, configurator);
+      } catch (error) { op.kind = 'rejected'; op.error = configured ? this.dataset.invalid : error.message; this.sync(); return; }
       const opener = event.submitter || this.button;
       const restoreFocus = this.rememberFocus();
       let addedAndSynced = false;
-      Object.assign(op, {kind:'submitting', attempted:true, reconciled:false, awaitingRecovery:false, label:snapshot.label, error:''});
+      Object.assign(op, {kind:'submitting', attempted:true, reconciled:false, awaitingRecovery:false, label:snapshot.label,
+        error:'', group:null, groupPresent:false});
       this.inFlight = true; this.sync();
       try {
         addedAndSynced = await cart.run(async () => {
+          if (selection) return this.submitGroup(cart, configurator, selection);
           try {
             const data = await cart.request(window.Shopify.routes.root + 'cart/add.js', {method:'POST', body:snapshot.data});
             const items = Array.isArray(data.items) ? data.items : [data];
@@ -191,10 +270,11 @@
       } finally {
         this.inFlight = false;
         op.awaitingRecovery = cart.unsynced;
+        if (op.group && op.kind === 'submitting') op.kind = 'uncertain';
         if (op.kind === 'accepted' && !cart.unsynced) op.kind = 'confirmed';
         if (op.kind === 'confirmed' && !cart.unsynced && !cart.pending) cart.feedback?.('');
         this.sync();
-        if (addedAndSynced && this.isConnected) cart.open?.(opener);
+        if (addedAndSynced && (!selection || op.kind === 'confirmed') && this.isConnected) cart.open?.(opener);
         restoreFocus();
       }
     }
@@ -210,8 +290,9 @@
 
     checked() {
       const cart = this.cart();
-      if (!cart || cart.pending || cart.unsynced || this.inFlight || this.operation.kind !== 'uncertain' || !this.operation.reconciled) return;
-      Object.assign(this.operation, {kind:'idle', error:''});
+      if (!cart || cart.pending || cart.unsynced || this.inFlight || this.operation.kind !== 'uncertain' ||
+          !this.operation.reconciled || this.operation.groupPresent) return;
+      Object.assign(this.operation, {kind:'idle', error:'', group:null});
       this.sync();
       this.button.focus({preventScroll:true});
     }

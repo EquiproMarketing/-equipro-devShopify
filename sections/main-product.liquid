@@ -192,7 +192,7 @@
         {% endunless %}
         {% assign accessory_configuration_cart_ready = false %}
         {% if accessory_configuration_cart_ready and product != blank and accessory_page == false and purchase_restricted == false %}
-          {% render 'accessory-configurator', equipment: target_product %}
+          {% render 'accessory-configurator', equipment: target_product, section_id: section.id %}
         {% endif %}
       </div>
 

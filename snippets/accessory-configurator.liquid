@@ -1,6 +1,7 @@
 {% doc %}
   Presents eligible accessory options and estimates on an equipment product page.
   @param {product} equipment - Product whose variant and quantity the buy box controls.
+  @param {string} section_id - Section to render when confirming current selection eligibility.
 {% enddoc %}
 {%- assign rules = equipment.metafields.custom.compatible_accessories.value -%}
 {%- assign country = localization.country.iso_code -%}
@@ -27,7 +28,8 @@
           {%- if variant.metafields.custom.configuration_approved.value != true or variant.available != true or variant.price <= 0 or variant.sku == blank or variant.requires_selling_plan -%}{%- continue -%}{%- endif -%}
           {%- assign upholstery = variant.metafields.custom.upholstery_code.value -%}
           {%- if rule.match_upholstery.value == true and upholstery == blank -%}{%- continue -%}{%- endif -%}
-          <template data-accessory-variant="{{ variant.id }}" data-price="{{ variant.price }}" data-sku="{{ variant.sku | escape }}" data-upholstery="{{ upholstery | escape }}">
+          <template data-accessory-variant="{{ variant.id }}" data-price="{{ variant.price }}" data-sku="{{ variant.sku | escape }}" data-upholstery="{{ upholstery | escape }}"
+            data-min="{{ variant.quantity_rule.min | default: 1 }}" data-increment="{{ variant.quantity_rule.increment | default: 1 }}" data-max="{{ variant.quantity_rule.max }}">
             {%- if variant.metafields.custom.configuration_photo_approved.value == true and variant.image != blank -%}
               {{- variant.image | image_url: width: 160 | image_tag: loading: 'lazy', widths: '80, 160', alt: '' -}}
             {%- else -%}
@@ -49,6 +51,7 @@
 {%- endcapture -%}
 {%- if eligible_rules != blank -%}
   <equipro-accessory-configurator class="accessory-configurator" hidden
+    data-section-id="{{ section_id | escape }}" data-equipment="{{ equipment.id }}"
     data-locale="{{ localization.language.iso_code | escape }}" data-country="{{ country | escape }}"
     data-currency="{{ cart.currency.iso_code | escape }}"
     data-none="{{ 'accessories.configurator.none' | t | escape }}"
@@ -64,7 +67,8 @@
     <template data-equipment-variants>
       {%- for variant in equipment.variants -%}
         {%- if variant.available and variant.price > 0 and variant.requires_selling_plan != true -%}
-          <span data-equipment-variant="{{ variant.id }}" data-price="{{ variant.price }}"
+          <span data-equipment-variant="{{ variant.id }}" data-price="{{ variant.price }}" data-sku="{{ variant.sku | escape }}"
+            data-min="{{ variant.quantity_rule.min | default: 1 }}" data-increment="{{ variant.quantity_rule.increment | default: 1 }}" data-max="{{ variant.quantity_rule.max }}"
             data-upholstery="{{ variant.metafields.custom.upholstery_code.value | escape }}"></span>
         {%- endif -%}
       {%- endfor -%}
@@ -133,25 +137,16 @@
         const form = box?.querySelector('form[action*="/cart/add"]');
         if (!form || !this.dataset.currency) return;
 
+        this.form = form;
         this.options = this.querySelector('[data-configurator-options]');
         this.subtotal = this.querySelector('[data-accessory-subtotal]');
         this.total = this.querySelector('[data-configured-total]');
         this.variantInput = form.querySelector('[name="id"]');
         this.quantityInput = form.querySelector('[name="quantity"]');
-        this.equipment = new Map(Array.from(
-          this.querySelector('[data-equipment-variants]').content.children,
-          ({ dataset }) => [dataset.equipmentVariant, dataset]
-        ));
+        Object.assign(this, this.readCatalog(this));
         this.groupLabels = new Map(Array.from(this.querySelectorAll('[data-group-name]'), item =>
           [item.dataset.groupName, item.content.textContent.trim()]
         ));
-        this.rules = Array.from(this.querySelectorAll('[data-rule]'), item => ({
-          ...item.dataset,
-          allowed: item.hasAttribute('data-allowed-variants')
-            ? new Set(item.dataset.allowedVariants.trim().split(/\s+/).filter(Boolean))
-            : null,
-          variants: Array.from(item.content.querySelectorAll('[data-accessory-variant]'))
-        }));
         const locale = new Intl.Locale(this.dataset.locale, { region: this.dataset.country });
         this.money = new Intl.NumberFormat(locale, { style: 'currency', currency: this.dataset.currency, currencyDisplay: 'narrowSymbol' });
         this.listeners = new AbortController();
@@ -174,16 +169,29 @@
         this.listeners = null;
       }
 
-      renderOptions() {
-        const id = this.variantInput?.value;
-        const equipment = this.equipment.get(id);
-        const previous = new Set(Array.from(this.options.querySelectorAll('input:checked'), input => input.value));
+      readCatalog(root) {
+        const equipmentRows = Array.from(root.querySelector('[data-equipment-variants]').content.children);
+        const equipment = new Map(equipmentRows.map(({ dataset }) => [dataset.equipmentVariant, dataset]));
+        const rules = Array.from(root.querySelectorAll('[data-rule]'), item => ({
+          ...item.dataset,
+          allowed: item.hasAttribute('data-allowed-variants')
+            ? new Set(item.dataset.allowedVariants.trim().split(/\s+/).filter(Boolean))
+            : null,
+          variants: Array.from(item.content.querySelectorAll('[data-accessory-variant]'))
+        }));
+        if (equipment.size !== equipmentRows.length || new Set(rules.map(rule => rule.rule)).size !== rules.length) {
+          return { equipment: new Map(), rules: [] };
+        }
+        return { equipment, rules };
+      }
+
+      eligibleGroups(id, catalog) {
+        const equipment = catalog.equipment.get(id);
         const eligible = [];
         const accessoryCounts = new Map();
         const modes = new Map();
-        this.options.replaceChildren();
         if (equipment) {
-          for (const rule of this.rules) {
+          for (const rule of catalog.rules) {
             if (rule.allowed && !rule.allowed.has(id)) continue;
             const variants = rule.matchUpholstery === 'true'
               ? rule.variants.filter(item => equipment.upholstery && item.dataset.upholstery === equipment.upholstery)
@@ -202,6 +210,74 @@
           if (!groups.has(rule.group)) groups.set(rule.group, []);
           groups.get(rule.group).push([rule, variant]);
         }
+        return groups;
+      }
+
+      optionKey(rule, variant) {
+        return rule.rule + ':' + variant.dataset.accessoryVariant;
+      }
+
+      selectionFrom(root, id, quantity, selected) {
+        const catalog = this.readCatalog(root);
+        const equipment = catalog.equipment.get(id);
+        const positive = value => Number.isSafeInteger(value) && value > 0;
+        const line = (data, variantId, units) => {
+          const stock = Number(variantId), price = Number(data?.price);
+          const min = Number(data?.min), increment = Number(data?.increment);
+          const max = data?.max === '' ? null : Number(data?.max);
+          if (!/^\d+$/.test(variantId) || !positive(stock) || !positive(price) || !data?.sku?.trim() ||
+              !positive(units) || !positive(min) || !positive(increment) || units < min ||
+              (max !== null && (!positive(max) || units > max)) || (units - min) % increment !== 0) throw Error();
+          return { id: stock, quantity: units, sku: data.sku, price };
+        };
+        const parent = line(equipment, id, quantity);
+        const chosen = new Set(selected);
+        const accessoryIds = new Set([parent.id]);
+        const accessories = [];
+        for (const [group, choices] of this.eligibleGroups(id, catalog)) {
+          const matches = choices.filter(([rule, variant]) => chosen.has(this.optionKey(rule, variant)));
+          if (matches.length > 1 && (group === 'headrest' || matches[0][0].mode === 'single')) throw Error();
+          for (const [rule, variant] of matches) {
+            const perUnit = Number(rule.quantity);
+            if (!rule.rule?.trim() || !positive(perUnit)) throw Error();
+            const accessory = line(variant.dataset, variant.dataset.accessoryVariant, perUnit * quantity);
+            if (accessoryIds.has(accessory.id)) throw Error();
+            accessoryIds.add(accessory.id);
+            accessories.push({ ...accessory, ruleId: rule.rule, perUnit, group, mode: rule.mode });
+            chosen.delete(this.optionKey(rule, variant));
+          }
+        }
+        if (chosen.size || accessories.length !== selected.length) throw Error();
+        return { parent, accessories };
+      }
+
+      selection(form, id, quantity) {
+        if (this.form !== form || this.variantInput?.value !== id ||
+            Number(this.quantityInput?.value) !== quantity || this.hidden) throw Error();
+        const { sectionId, equipment, country, currency, locale } = this.dataset;
+        if (!sectionId || !equipment || !/^[A-Z]{2}$/.test(country) || !/^[A-Z]{3}$/.test(currency) || !locale) throw Error();
+        const selected = Array.from(this.options.querySelectorAll('input:checked'), input => input.value).filter(Boolean);
+        if (!selected.length) throw Error();
+        return { sectionId, equipment, country, currency, locale, selected, ...this.selectionFrom(this, id, quantity, selected) };
+      }
+
+      validateFresh(section, snapshot) {
+        if (typeof section !== 'string') throw Error();
+        const doc = new DOMParser().parseFromString(section, 'text/html');
+        const roots = doc.querySelectorAll('equipro-accessory-configurator');
+        const [root] = roots;
+        if (roots.length !== 1 || ['sectionId','equipment','country','currency','locale'].some(key =>
+          root.dataset[key] !== snapshot[key])) throw Error();
+        const { parent, accessories, selected } = snapshot;
+        const fresh = this.selectionFrom(root, String(parent.id), parent.quantity, selected);
+        if (JSON.stringify(fresh) !== JSON.stringify({parent,accessories})) throw Error();
+      }
+
+      renderOptions() {
+        const id = this.variantInput?.value;
+        const previous = new Set(Array.from(this.options.querySelectorAll('input:checked'), input => input.value));
+        const groups = this.eligibleGroups(id, this);
+        this.options.replaceChildren();
         let groupNumber = 0;
         for (const [group, choices] of groups) {
           const fieldset = document.createElement('fieldset');
@@ -212,8 +288,8 @@
           fieldset.append(legend);
           let hasSelection = false;
           for (const [rule, variant] of choices) {
-            const { accessoryVariant, price, sku } = variant.dataset;
-            const value = `${rule.rule}:${accessoryVariant}`;
+            const { price, sku } = variant.dataset;
+            const value = this.optionKey(rule, variant);
             const selected = previous.has(value);
             const label = document.createElement('label');
             const input = document.createElement('input');
