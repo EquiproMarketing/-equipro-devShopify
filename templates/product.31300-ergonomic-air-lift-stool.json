@@ -12,6 +12,13 @@
     "main": {
       "type": "main-product",
       "blocks": {
+        "color_swatch_item_VTG69E": {
+          "type": "color_swatch_item",
+          "settings": {
+            "color_name": "White",
+            "color_hex": "#FFFFFF"
+          }
+        },
         "color_swatch_item_FEtdcC": {
           "type": "color_swatch_item",
           "settings": {
@@ -28,6 +35,7 @@
         }
       },
       "block_order": [
+        "color_swatch_item_VTG69E",
         "color_swatch_item_FEtdcC",
         "color_swatch_item_3YQ47j"
       ],
