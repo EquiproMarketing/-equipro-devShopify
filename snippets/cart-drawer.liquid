@@ -83,10 +83,10 @@
 
       <p class="cart-drawer__tax-note">{{ 'cart.tax_shipping' | t }}</p>
 
-    <div class="cart-drawer__buttons">
+      <form id="CartDrawerCheckout" class="cart-drawer__buttons" action="{{ routes.cart_url }}" method="post">
         <a href="{{ routes.cart_url }}" class="cart-drawer-btn cart-drawer-btn--secondary">{{ 'cart.view_cart' | t }}</a>
-        <a href="{{ routes.root_url }}checkout" class="cart-drawer-btn cart-drawer-btn--primary">{{ 'cart.checkout' | t }}</a>
-      </div>
+        <button type="submit" name="checkout" class="cart-drawer-btn cart-drawer-btn--primary">{{ 'cart.checkout' | t }}</button>
+      </form>
     </div>
   {% endif %}
 

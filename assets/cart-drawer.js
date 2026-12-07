@@ -8,6 +8,7 @@ class CartDrawer {
       this.pending = false;
       this.unsynced = false;
       this.refreshVersion = 0;
+      this.checkoutSubmitting = false;
       this.init();
     }
 
@@ -17,6 +18,7 @@ class CartDrawer {
 
 
       this.bindEvents();
+      window.addEventListener('pageshow', () => { this.checkoutSubmitting = false; });
     }
 
     focusableElements() {
@@ -98,7 +100,6 @@ class CartDrawer {
 
     bindEvents() {
       document.addEventListener('click', (e) => {
-        if ((this.pending || this.unsynced) && e.target.closest('a[href$="/checkout"]')) { e.preventDefault(); return; }
         if (e.target.closest('#CartDrawerContinue')) this.close();
         if (e.target.closest('#CartFeedbackRetry')) this.run(() => this.refreshDrawer(), true);
         // Cart-page controls share the same transaction/recovery owner as the drawer.
@@ -142,6 +143,14 @@ class CartDrawer {
         if (e.target.matches('.js-qty-input')) this.updateQuantity(e.target.dataset.key, e.target.value === '' ? NaN : Number(e.target.value), e.target.closest('.cart-drawer-item'));
       });
       document.addEventListener('submit', e => {
+        if (e.target.id === 'CartDrawerCheckout') {
+          if (e.defaultPrevented || this.pending || this.unsynced || this.checkoutSubmitting) {
+            e.preventDefault();
+            return;
+          }
+          this.checkoutSubmitting = true;
+          return; // Shopify handles the localized native cart POST.
+        }
         const url = new URL(e.target.action, window.location.href);
         if ((this.pending || this.unsynced) && url.origin === window.location.origin && [window.Shopify.routes.root + 'cart/add', window.Shopify.routes.root + 'cart'].includes(url.pathname)) e.preventDefault();
       });
