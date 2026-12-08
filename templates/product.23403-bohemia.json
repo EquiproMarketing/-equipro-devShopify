@@ -23,7 +23,7 @@
         "show_size_option": false,
         "featured_product": "bohemia-ei-23403",
         "btn_label": "ADD TO CART",
-        "show_compare_btn": true,
+        "show_compare_btn": false,
         "compare_btn_label": "Compare with other models"
       }
     },
