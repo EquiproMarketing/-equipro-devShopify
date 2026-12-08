@@ -1,7 +1,7 @@
 <div class="manuals-page page-width">
   {%- comment -%} RETURN TO ASSISTANCE HUB {%- endcomment -%}
   <div class="manuals-page__nav-back">
-    <a href="/pages/assistance" class="manuals-back-link">&larr; {{ 'delivery.back' | t }}</a>
+    <a href="{{ routes.root_url | append: '/pages/assistance' | replace: '//', '/' }}" class="manuals-back-link">&larr; {{ 'delivery.back' | t }}</a>
   </div>
 
   <div class="manuals-page__header">
