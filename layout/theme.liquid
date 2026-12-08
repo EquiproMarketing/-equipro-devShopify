@@ -9,6 +9,11 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#ab273b">
     <link rel="canonical" href="{{ canonical_url }}">
+    {% if request.page_type == 'product' and product != blank %}
+      <script type="application/ld+json">
+        {{ product | structured_data }}
+      </script>
+    {% endif %}
 
     <!-- Swiper CSS & JS for interactive touch sliders -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
