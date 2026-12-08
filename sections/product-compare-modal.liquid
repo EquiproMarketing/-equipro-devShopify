@@ -5,7 +5,14 @@
     <button type="button" class="custom-compare-modal-close" id="CloseCompareModal" aria-label="{{ 'compare_legacy.close' | t | escape }}" autofocus>&times;</button>
     
     <div class="custom-compare-modal-header">
-      <h2 id="CompareModalTitle">{% if section.settings.heading != blank %}{{ section.settings.heading }}{% else %}{{ 'compare_legacy.title' | t }}{% endif %}</h2>
+      {%- assign comparison_heading = section.settings.heading | strip -%}
+      <h2 id="CompareModalTitle">
+        {%- case comparison_heading -%}
+          {%- when blank, 'Technical Model Comparison' -%}{{ 'compare_legacy.title' | t }}
+          {%- when 'Select Models to Compare' -%}{{ 'compare_legacy.select_models' | t }}
+          {%- else -%}{{ section.settings.heading }}
+        {%- endcase -%}
+      </h2>
       <p>{{ 'compare_legacy.intro' | t }}</p>
     </div>
 
@@ -112,10 +119,10 @@
 
               <!-- 5. GARANTÍA DINÁMICA -->
               <tr>
-                <td class="feature-label">Warranty & Safety</td>
+                <td class="feature-label">{{ 'compare_legacy.warranty_safety' | t }}</td>
                 {%- for prod in compare_coll.products limit: 4 -%}
                   <td class="{% if prod.handle == product.handle %}highlight-col{% endif %}">
-                    {%- if prod.metafields.custom.warranty != blank -%}{{ prod.metafields.custom.warranty }}{%- else -%}{{ 'compare_legacy.default_warranty' | t }}{%- endif -%}
+                    {%- if prod.metafields.custom.warranty != blank -%}{{ prod.metafields.custom.warranty }}{%- else -%}{{ 'comparison.unknown' | t }}{%- endif -%}
                   </td>
                 {%- endfor -%}
               </tr>

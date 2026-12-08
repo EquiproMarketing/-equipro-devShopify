@@ -91,7 +91,10 @@
     "placeholder": "Rechercher des articles, des pages ou des produits",
     "submit": "Rechercher",
     "no_results_html": "Aucun résultat trouvé pour {{ terms }}",
-    "results_for_html": "{{ count }} résultats trouvés pour {{ terms }}"
+    "results_for_html": {
+      "one": "{{ count }} résultat trouvé pour {{ terms }}",
+      "other": "{{ count }} résultats trouvés pour {{ terms }}"
+    }
   },
   "comparison": {
     "open": "Comparer les modèles",
@@ -337,7 +340,13 @@
     "origin_ca": "Montréal, QC",
     "origin_us": "Isle La Motte, VT"
   },
+  "carousel": {
+    "previous": "Diapositive précédente",
+    "next": "Diapositive suivante",
+    "go_to": "Aller à la diapositive {{ index }}"
+  },
   "compare_legacy": {
+    "select_models": "Sélectionnez les modèles à comparer",
     "title": "Comparaison technique des modèles",
     "intro": "Comparez les principales caractéristiques côte à côte pour choisir l’équipement adapté à votre salle de soins.",
     "specifications": "Caractéristiques",

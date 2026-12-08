@@ -91,7 +91,10 @@
     "placeholder": "Search articles, pages, or products",
     "submit": "Search",
     "no_results_html": "No results found for {{ terms }}",
-    "results_for_html": "{{ count }} results found for {{ terms }}"
+    "results_for_html": {
+      "one": "{{ count }} result found for {{ terms }}",
+      "other": "{{ count }} results found for {{ terms }}"
+    }
   },
   "comparison": {
     "open": "Compare models",
@@ -337,7 +340,13 @@
     "origin_ca": "Montreal, QC",
     "origin_us": "Isle La Motte, VT"
   },
+  "carousel": {
+    "previous": "Previous slide",
+    "next": "Next slide",
+    "go_to": "Go to slide {{ index }}"
+  },
   "compare_legacy": {
+    "select_models": "Select Models to Compare",
     "title": "Technical model comparison",
     "intro": "Compare key performance specifications side by side to choose the right equipment for your treatment room.",
     "specifications": "Specifications",

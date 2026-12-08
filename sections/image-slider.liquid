@@ -16,10 +16,10 @@
 
     <!-- Navigation Buttons -->
     {% if section.blocks.size > 1 %}
-      <button type="button" class="image-slider__nav image-slider__nav--prev swiper-btn-prev-{{ section.id }}" aria-label="Previous slide">
+      <button type="button" class="image-slider__nav image-slider__nav--prev swiper-btn-prev-{{ section.id }}" aria-label="{{ 'carousel.previous' | t | escape }}">
         <svg width="12" height="20" viewBox="0 0 12 20" fill="none"><path d="M10 2L2 10L10 18" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <button type="button" class="image-slider__nav image-slider__nav--next swiper-btn-next-{{ section.id }}" aria-label="Next slide">
+      <button type="button" class="image-slider__nav image-slider__nav--next swiper-btn-next-{{ section.id }}" aria-label="{{ 'carousel.next' | t | escape }}">
         <svg width="12" height="20" viewBox="0 0 12 20" fill="none"><path d="M2 2L10 10L2 18" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     {% endif %}
@@ -39,6 +39,10 @@
         delay: {{ section.settings.autoplay_speed | default: 5000 }},
         disableOnInteraction: false,
         pauseOnMouseEnter: true
+      },
+      a11y: {
+        prevSlideMessage: {{ 'carousel.previous' | t | json }},
+        nextSlideMessage: {{ 'carousel.next' | t | json }}
       },
       navigation: {
         nextEl: '.swiper-btn-next-{{ section.id }}',
