@@ -42,12 +42,12 @@
     <div class="site-footer__col">
       <h3 class="site-footer__title">{{ 'footer.products' | t }}</h3>
       <ul class="site-footer__links">
-        <li><a href="{{ routes.root_url }}collections/skincare-equipment">{{ 'footer.skincare' | t }}</a></li>
-        <li><a href="{{ routes.root_url }}collections/treatment-tables">{{ 'footer.tables' | t }}</a></li>
-        <li><a href="{{ routes.root_url }}collections/stools">{{ 'footer.stools' | t }}</a></li>
-        <li><a href="{{ routes.root_url }}collections/trolleys">{{ 'footer.trolleys' | t }}</a></li>
-        <li><a href="{{ routes.root_url }}collections/mag-lamps">{{ 'footer.lamps' | t }}</a></li>
-        <li><a href="{{ routes.root_url }}collections/wellness-therapy">{{ 'footer.wellness' | t }}</a></li>
+        <li><a href="{{ routes.root_url | append: "/collections/" | replace: "//", "/" }}skincare-equipment">{{ 'footer.skincare' | t }}</a></li>
+        <li><a href="{{ routes.root_url | append: "/collections/" | replace: "//", "/" }}treatment-tables">{{ 'footer.tables' | t }}</a></li>
+        <li><a href="{{ routes.root_url | append: "/collections/" | replace: "//", "/" }}stools">{{ 'footer.stools' | t }}</a></li>
+        <li><a href="{{ routes.root_url | append: "/collections/" | replace: "//", "/" }}trolleys">{{ 'footer.trolleys' | t }}</a></li>
+        <li><a href="{{ routes.root_url | append: "/collections/" | replace: "//", "/" }}mag-lamps">{{ 'footer.lamps' | t }}</a></li>
+        <li><a href="{{ routes.root_url | append: "/collections/" | replace: "//", "/" }}wellness-therapy">{{ 'footer.wellness' | t }}</a></li>
       </ul>
     </div>
 
