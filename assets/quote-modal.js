@@ -14,7 +14,6 @@
     const titleField = form.querySelector('#QuoteProductTitle');
     const variantField = form.querySelector('#QuoteProductVariant');
     const skuField = form.querySelector('#QuoteProductSKU');
-    const variantIdField = form.querySelector('#QuoteProductVariantId');
     const submit = form.querySelector('[type="submit"]');
     const productDisplay = modal.querySelector('#QuoteProductDisplay');
     const pageProductTitle = titleField.value;
@@ -77,7 +76,6 @@
       titleField.value = title;
       variantField.value = variant?.title ?? '';
       skuField.value = variant?.sku ?? '';
-      if (variantIdField) variantIdField.value = variant ? String(variant.id) : '';
       productDisplay.textContent = title || initialDisplay;
       submit.disabled = needsSelection;
       selectionStatus.hidden = !needsSelection;

@@ -31,7 +31,6 @@
       <!-- Hidden inputs populated dynamically via JS -->
       <input type="hidden" id="QuoteProductTitle" name="contact[Requested_Product]" value="{{ product.title }}">
       <input type="hidden" id="QuoteProductVariant" name="contact[Variant]" value="{{ product.selected_or_first_available_variant.title }}">
-      <input type="hidden" id="QuoteProductVariantId" name="contact[Variant_ID]" value="">
       <input type="hidden" id="QuoteProductSKU" name="contact[SKU]" value="{{ product.selected_or_first_available_variant.sku }}">
 
       <!-- Visible product context -->
