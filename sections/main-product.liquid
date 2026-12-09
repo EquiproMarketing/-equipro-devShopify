@@ -298,10 +298,6 @@
   </div>
 </div>
 
-{% if request.page_type == 'product' and product != blank and product.id == target_product.id %}
-  {% render 'facial-unit-documents', surface: 'product', equipment: product, country: localization.country.iso_code, language: request.locale.iso_code %}
-{% endif %}
-
 {% capture quote_json_lt %}\u003c{% endcapture %}
 <!-- VARIANTS JSON MAP -->
 <script type="application/json" data-quote-root="ProductMain-{{ section.id }}" data-quote-initial-variant-id="{{ current_variant.id }}" data-quote-product-title="{{ target_product.title | escape }}"{% if product != blank and product.id == target_product.id %} data-quote-page-product{% endif %} id="ProductVariantsJson-{{ target_product.id }}">

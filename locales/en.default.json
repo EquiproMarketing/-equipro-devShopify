@@ -434,14 +434,6 @@
     "submit": "Submit Technical Request"
   },
   "manuals": {
-    "product_documents": "Documents & Manuals",
-    "facial_units": "Facial Units",
-    "user_manual": "{{ model }} – User Manual",
-    "assembly_instructions": "{{ model }} – Assembly Instructions",
-    "technical_document": "{{ model }} – Technical Document",
-    "languages_en_fr": "English / French",
-    "languages_en": "English",
-    "languages_fr": "French",
     "all": "All Documentation",
     "warranties": "Warranties & Certificates",
     "assembly": "Assembly & Operation",

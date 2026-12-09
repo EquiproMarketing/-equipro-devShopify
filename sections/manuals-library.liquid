@@ -47,11 +47,7 @@
   {%- comment -%} DOCUMENTATION COLUMNS GRID {%- endcomment -%}
   <div class="manuals-content-wrapper">
     {%- assign blocks = section.blocks -%}
-    {%- assign facial_group = 'manuals.facial_units' | t -%}
-    {%- capture facial_documents -%}
-      {%- render 'facial-unit-documents', surface: 'library', group: facial_group, catalog_products: all_products, country: localization.country.iso_code, language: request.locale.iso_code -%}
-    {%- endcapture -%}
-    {%- if blocks.size > 0 or facial_documents != blank -%}
+    {%- if blocks.size > 0 -%}
       {%- assign group_names = "" -%}
       {%- for block in blocks -%}
         {%- assign g_name = block.settings.group_title | strip -%}
@@ -101,12 +97,6 @@
             </div>
           {%- endif -%}
         {%- endfor -%}
-        {%- if facial_documents != blank -%}
-          <div class="manual-group-column" data-group="{{ facial_group | downcase | escape }}">
-            <h3 class="manual-group__title">{{ facial_group | escape }}</h3>
-            <ul class="manual-group__list">{{ facial_documents }}</ul>
-          </div>
-        {%- endif -%}
       </div>
     {%- endif -%}
 
