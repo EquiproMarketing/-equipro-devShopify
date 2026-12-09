@@ -434,6 +434,14 @@
     "submit": "Envoyer la demande de soutien technique"
   },
   "manuals": {
+    "product_documents": "Documents et manuels",
+    "facial_units": "Unités faciales",
+    "user_manual": "{{ model }} – Manuel d’utilisation",
+    "assembly_instructions": "{{ model }} – Instructions de montage",
+    "technical_document": "{{ model }} – Document technique",
+    "languages_en_fr": "Anglais / français",
+    "languages_en": "Anglais",
+    "languages_fr": "Français",
     "all": "Toute la documentation",
     "warranties": "Garanties et certificats",
     "assembly": "Assemblage et utilisation",
