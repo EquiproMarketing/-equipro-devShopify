@@ -436,9 +436,11 @@
   "manuals": {
     "product_documents": "Documents et manuels",
     "facial_units": "Unités faciales",
+    "treatment_tables": "Tables de traitement",
     "user_manual": "{{ model }} – Manuel d’utilisation",
     "assembly_instructions": "{{ model }} – Instructions de montage",
     "technical_document": "{{ model }} – Document technique",
+    "technical_specifications": "{{ model }} – Fiches techniques",
     "languages_en_fr": "Anglais / français",
     "languages_en": "Anglais",
     "languages_fr": "Français",

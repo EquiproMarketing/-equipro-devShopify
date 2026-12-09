@@ -1,12 +1,13 @@
 {%- doc -%}
-  Renders approved Facial Units PDF records for the Manuals library or one product.
+  Renders approved PDF records for the Manuals library or one product.
   The registry below is the only place to maintain an approved URL, model or scope.
-  Each record is product ID | handle | SKU | model | document type | languages | markets | URL.
+  Each record is product ID | handle | SKU | model | document type | languages | markets | URL | optional library group.
   @param {string} surface - Either library or product.
   @param {object} [equipment] - Current product for the product surface.
   @param {object} [catalog_products] - Shopify storefront product lookup.
   @param {string} country - Current country ISO code.
   @param {string} language - Current locale ISO code.
+  @param {string} [library_group] - Registry group to render on the library surface.
   @param {string} [group] - Translated group name for the library filter.
   @example
     {% render 'facial-unit-documents', surface: 'product', equipment: product, country: localization.country.iso_code, language: request.locale.iso_code %}
@@ -14,10 +15,16 @@
 {%- capture approved_documents -%}
 8744550105261|infraderm|11300|Infraderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11300-Infraderm-User-Manual-EN-FR.pdf?v=1796827261
 ;;8744550629549|ioniderm|11400|Ioniderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11400-Ioniderm-User-Manual-EN-FR.pdf?v=1796827263
-;;8744550203565|rotoderm|11500|Rotoderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11500-Rotoderm-User-Manual-EN-FR.pdf?v=1796827258
+;;8744550203565|rotoderm|11500|Rotoderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11500-Rotoderm-User-Manual-EN-FR.pdf?v=1796834604
 ;;8744550334637|aeroderm|11600|Aeroderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11600-Aeroderm-User-Manual-EN-FR.pdf?v=1796827262
 ;;8744550695085|diamonderm|11650|Diamonderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11650-Diamonderm-User-Manual-EN-FR.pdf?v=1796827262
 ;;8744550760621|multiderm-5-en-1|11800|Multiderm|user_manual|en-fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/11800-Multiderm-User-Manual-EN-FR.pdf?v=1796827262
+;;8744553775277|20200-multi-comfort|20200-24W|Multi-Comfort|technical_document|en|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/20200-Multi-Comfort-User-Manual-EN.pdf?v=1796834915|treatment_tables
+;;8744553775277|20200-multi-comfort|20200-24W|Multi-Comfort|technical_document|fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/20200-Multi-Comfort-User-Manual-FR.pdf?v=1796834910|treatment_tables
+;;8744551448749|ei-500-murano|Ei-500|Murano|technical_document|en|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/EI-500-Murano-User-Manual-EN.pdf?v=1796834912|treatment_tables
+;;8744551448749|ei-500-murano|Ei-500|Murano|technical_document|fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/EI-500-Murano-User-Manual-FR.pdf?v=1796834913|treatment_tables
+;;8744551514285|ei-501-royal|EI-501W|Royal|technical_document|en|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/EI-501-Royal-User-Manual-EN.pdf?v=1796834900|treatment_tables
+;;8744551514285|ei-501-royal|EI-501W|Royal|technical_document|fr|CA,US|https://cdn.shopify.com/s/files/1/0785/1992/6957/files/EI-501-Royal-User-Manual-FR.pdf?v=1796834900|treatment_tables
 {%- endcapture -%}
 {%- assign document_rows = approved_documents | split: ';;' -%}
 {%- assign current_country = country -%}
@@ -30,6 +37,8 @@
   {%- unless countries contains current_country -%}{%- continue -%}{%- endunless -%}
   {%- if url == blank -%}{%- continue -%}{%- endif -%}
   {%- if surface == 'library' -%}
+    {%- assign record_group = fields[8] | default: 'facial_units' -%}
+    {%- if record_group != library_group -%}{%- continue -%}{%- endif -%}
     {%- assign owner_handle = fields[1] -%}
     {%- assign owner = catalog_products[owner_handle] -%}
   {%- else -%}
@@ -46,7 +55,11 @@
     {%- when 'assembly_instructions' -%}
       {%- assign title = 'manuals.assembly_instructions' | t: model: fields[3] -%}
     {%- when 'technical_document' -%}
-      {%- assign title = 'manuals.technical_document' | t: model: fields[3] -%}
+      {%- if fields[8] == 'treatment_tables' -%}
+        {%- assign title = 'manuals.technical_specifications' | t: model: fields[3] -%}
+      {%- else -%}
+        {%- assign title = 'manuals.technical_document' | t: model: fields[3] -%}
+      {%- endif -%}
       {%- assign category = 'specifications' -%}
     {%- else -%}
       {%- continue -%}
